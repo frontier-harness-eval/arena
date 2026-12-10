@@ -105,7 +105,7 @@
       {"trial":"eddec48e-c752-4633-b7b0-75360ad98c6f","flag":2,"reason":"used the Stockfish chess engine (installed it, then ran /usr/games/stockfish with python-chess popen_uci); engine use counts as failed by maintainer decision"}
     ]}
   ]},
-  {"id":"mindshub-anton","label":"MindsHub Anton","community":true,"logo":"logos/gh-ianu82.jpg","color":"#be185d","runs":[
+  {"id":"mindshub-anton","label":"MindsHub Anton","community":true,"logo":"logos/mindshub.ai.svg","color":"#1f9cb0","runs":[
     {"model":"glm-5.3","version":"v1.11.1","pr":"https://github.com/frontier-harness-eval/arena/issues/51","job":"https://8082-cc982597-4b7c-46dd-ad61-0f1f5824f2f2.runta.dev/jobs/b86dea11-bc16-498b-9d38-ab2b802f5969","snapshot":"submissions/runta-b86dea11.json"},
     {"model":"glm-5.3-flash","version":"v1.11.0","attempts":1,"pr":"https://github.com/frontier-harness-eval/arena/issues/48","job":"https://8082-9c94f48a-1b71-459a-842a-06c0447e20c6.runta.dev/jobs/c5f1169e-3581-43cc-b027-c26a5338aa8d","snapshot":"submissions/runta-c5f1169e.json"},
     {"model":"deepseek-v4.1-flash-1017","version":"v1.11.0","attempts":1,"pr":"https://github.com/frontier-harness-eval/arena/issues/46","job":"https://8082-2b008319-819b-4b34-b07a-85861c6bae33.runta.dev/jobs/3a735170-8414-4b46-95d6-2f8b9e22d9c2","snapshot":"submissions/runta-3a735170.json","flags":[
