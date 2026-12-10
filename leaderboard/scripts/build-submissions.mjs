@@ -83,7 +83,11 @@ const outcome = (t) => {
   if (t.reward !== 0 && t.reward !== 1) throw new Error(`${t.name}: reward ${t.reward}`);
   return t.reward === 1 ? PASS : t.error_type === "AgentTimeoutError" ? TIMEOUT : FAIL;
 };
-const listCost = (t, p) => Math.round(((t.input_tokens - (t.cache_tokens || 0)) * p.input + (t.cache_tokens || 0) * p.cached_input + (t.output_tokens || 0) * p.output) / 1e2) / 1e4;
+const cachedTokens = (t) => (t.cache_tokens == null ? null : t.input_tokens == null ? t.cache_tokens : Math.min(t.cache_tokens, t.input_tokens));
+const listCost = (t, p) => {
+  const cached = cachedTokens(t) || 0;
+  return Math.round(((t.input_tokens - cached) * p.input + cached * p.cached_input + (t.output_tokens || 0) * p.output) / 1e2) / 1e4;
+};
 const seconds = (t) => Math.round((Date.parse(t.finished_at) - Date.parse(t.started_at)) / 1000);
 
 const H = TRIAL_FIELDS.indexOf("harness"), M = TRIAL_FIELDS.indexOf("model");
@@ -130,7 +134,7 @@ for (const h of manifest.harnesses) {
     for (const [task, ts] of byTask) {
       ts.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)).forEach((t, a) => {
         const row = { task: taskIndex.get(task), harness: hi, model: mi, attempt: a + 1, outcome: outcome(t), flag: flags.get(t.id) || 0,
-          cost_usd: t.input_tokens == null ? null : listCost(t, price), input_tokens: t.input_tokens, cached_tokens: t.cache_tokens, run_seconds: seconds(t) };
+          cost_usd: t.input_tokens == null ? null : listCost(t, price), input_tokens: t.input_tokens, cached_tokens: cachedTokens(t), run_seconds: seconds(t) };
         added.push(TRIAL_FIELDS.map((f) => row[f] ?? null));
       });
     }
