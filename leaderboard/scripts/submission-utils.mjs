@@ -35,7 +35,15 @@ export function flyworkUsage(log) {
   let input_tokens = 0, cache_tokens = 0, output_tokens = 0;
   for (const line of log.split("\n")) {
     if (!line.trim()) continue;
-    const { type, turn } = JSON.parse(line);
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      // A truncated event stream cannot establish the total cost.
+      return null;
+    }
+    if (typeof event?.type !== "string") return null;
+    const { type, turn } = event;
     last = type;
     if (type === "turn_started") started++;
     if (type !== "turn_completed") continue;

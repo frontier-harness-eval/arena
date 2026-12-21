@@ -46,13 +46,15 @@ async function usage(r, id, t) {
   } catch (error) {
     if (!flywork) throw error;
   }
-  if (flywork && trajectory?.final_metrics?.total_prompt_tokens == null) {
-    return flyworkUsage(await get(files + "/events.jsonl", true)) ?? counts;
-  }
-  const verified = agentUsage(trajectory, t.model_name);
-  if ((!r.agent_info?.version || r.agent_info.version === "unknown") &&
-      t.agent_name && trajectory.agent?.name?.toLowerCase() === t.agent_name.toLowerCase() && trajectory.agent.version) {
-    verified.agent_version = trajectory.agent.version;
+  // Flywork can report partial totals even when it marks usage as incomplete.
+  const needEvents = flywork && (trajectory?.extra?.usage_complete === false || trajectory?.final_metrics?.total_prompt_tokens == null);
+  const verified = needEvents ? flyworkUsage(await get(files + "/events.jsonl", true)) ?? counts : agentUsage(trajectory, t.model_name);
+  const adapter = t.agent_name?.toLowerCase(), name = trajectory?.agent?.name?.toLowerCase();
+  const version = trajectory?.agent?.version;
+  const matches = adapter === name || (adapter === "hya-benchmark-rc1" && name === "hya") ||
+    (name === "flywork-go" && adapter === name + "-" + version);
+  if ((!r.agent_info?.version || r.agent_info.version === "unknown") && name && matches && version) {
+    verified.agent_version = version;
   }
   return verified;
 }
