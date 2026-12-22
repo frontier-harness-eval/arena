@@ -101,6 +101,8 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
     return [h.successful, h.scored];
   };
   assert.deepEqual(counts(latest, "tunc-cli"), [96, 99]);
+  assert.deepEqual(counts(latest, "pawch-agent"), [92, 100]);
+  assert.equal(entries(latest).find((h) => h.id === "pawch-agent").priced, 99);
   assert.deepEqual(counts(latest, "angelx"), [91, 100]);
   assert.deepEqual(counts(prior, "angelx"), [92, 100]);
   assert.deepEqual(counts("all", "angelx"), [446, 499]);
@@ -114,6 +116,7 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
   assert.deepEqual(counts(prior, "flywork"), [90, 100]);
   assert.deepEqual(counts(prior, "mindshub-anton"), [85, 98]);
   for (const m of ["all", prior]) {
+    assert.ok(!entries(m).some((h) => h.id === "pawch-agent"));
     assert.match(JSON.stringify(methodRows(data, m)), /engineering_contract=1/);
   }
   assert.match(JSON.stringify(methodRows(data, latest)), /Harbor CLI/);
@@ -163,7 +166,7 @@ test("new Runta snapshots preserve the harness versions and omit partial usage",
   }
 });
 
-test("December 21 scores include only the current submission for each model", () => {
+test("December 22 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -173,10 +176,10 @@ test("December 21 scores include only the current submission for each model", ()
     84: [90, 100], 85: [82, 100], 86: [86, 100],
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
-    104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100],
+    104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 112], Closed: [101],
+    Superseded: [33, 40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 112, 113], Closed: [101],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -186,11 +189,11 @@ test("December 21 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 2);
 });
 
-test("review accounts for every submission through #112 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #114 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 112;
+  const last = 114;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
