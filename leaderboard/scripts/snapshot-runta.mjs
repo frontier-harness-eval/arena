@@ -49,7 +49,8 @@ async function usage(r, id, t) {
   // Flywork can report partial totals even when it marks usage as incomplete.
   const needEvents = flywork && (trajectory?.extra?.usage_complete === false || trajectory?.final_metrics?.total_prompt_tokens == null);
   const verified = needEvents ? flyworkUsage(await get(files + "/events.jsonl", true)) ?? counts : agentUsage(trajectory, t.model_name);
-  const adapter = t.agent_name?.toLowerCase(), name = trajectory?.agent?.name?.toLowerCase();
+  const adapter = t.agent_name?.toLowerCase();
+  const name = trajectory?.agent?.name?.toLowerCase().replaceAll(" ", "-");
   const version = trajectory?.agent?.version;
   const matches = adapter === name || (adapter === "hya-benchmark-rc1" && name === "hya") ||
     (name === "flywork-go" && adapter === name + "-" + version);

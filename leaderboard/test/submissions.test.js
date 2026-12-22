@@ -148,7 +148,7 @@ test("hya GLM retries replaced only ungraded installation failures and kept the 
 
 test("new Runta snapshots preserve the harness versions and omit partial usage", () => {
   const runs = manifest.harnesses.flatMap((h) => h.runs);
-  for (const n of [104, 106, 107, 110, 111]) {
+  for (const n of [104, 106, 107, 108, 110, 111]) {
     const run = runs.find((r) => r.pr.endsWith("/" + n));
     const { trials, source } = read(run.snapshot);
     assert.equal(source, run.job);
@@ -173,10 +173,10 @@ test("December 21 scores include only the current submission for each model", ()
     84: [90, 100], 85: [82, 100], 86: [86, 100],
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
-    104: [83, 100], 106: [93, 99], 107: [95, 99], 110: [83, 100], 111: [88, 100],
+    104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 108, 112], Closed: [101],
+    Superseded: [33, 40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 112], Closed: [101],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
