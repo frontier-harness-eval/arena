@@ -28,6 +28,10 @@ const source = (href, label = "#" + href.split("/").at(-1)) =>
   `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
 const penalty = (f) => f.flag === 1 ? "Online lookup" : f.category === "model" ? "Second model" : "Chess engine";
+const trialList = (flags) => `<ol>${flags.map((f) => {
+  const grade = f.reward === 0 ? " · Already failed" : f.reward === 1 ? " · Pass scored zero" : "";
+  return `<li><strong>${esc(f.task)}</strong> · ${penalty(f)}${grade} · <code>${esc(f.trial)}</code><br>${esc(f.reason)}</li>`;
+}).join("")}</ol>`;
 
 function runHTML({ h, run, score, raw, flags }, root) {
   const id = "run-" + run.pr.split("/").at(-1);
@@ -43,7 +47,7 @@ function runHTML({ h, run, score, raw, flags }, root) {
       ${h.id === "nomos" && !score.priced ? "<p>The public results lack separate counts for reasoning tokens. We cannot calculate the cost.</p>" : ""}
       ${h.note ? `<p>${esc(h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
-      ${flags.length ? `<ol>${flags.map((f) => `<li><strong>${esc(f.task)}</strong> · ${penalty(f)} · <code>${esc(f.trial)}</code><br>${esc(f.reason)}</li>`).join("")}</ol>` : "<p>No passes received a penalty.</p>"}
+      ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
     </td></tr>`;
 }
 
@@ -78,7 +82,8 @@ export function reviewHTML(boards, manifest, root) {
     <tbody>${unranked.map((r) => {
       // Keep links from earlier releases and issue replies working after a run moves to the archive.
       const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
-      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}</td></tr>`;
+      const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${source(r.job, "Public job")}${trialList(r.flags)}</details>` : "";
+      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}</td></tr>`;
     }).join("")}</tbody></table></div></section>
   </div>`;
 }
