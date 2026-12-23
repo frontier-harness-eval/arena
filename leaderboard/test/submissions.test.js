@@ -193,7 +193,7 @@ test("CodeGraff keeps 25 grades per model, scores Stockfish zero and uses the co
     assert.equal(new Set(trials.map((t) => t.task_name)).size, 25);
     assert.ok(trials.every((t) => t.agent_version === run.version && firstGraded(t) === t));
     const replaced = trials.flatMap((t) => t.replaced);
-    assert.equal(replaced.length, 2);
+    assert.equal(replaced.length, run.model === "kimi-k3" ? 2 : 0);
     assert.ok(replaced.every((t) => t.reward === null));
     const chess = trials.find((t) => t.task_name.endsWith("/chess-best-move"));
     assert.deepEqual(flags.map((f) => [f.trial, f.flag]), [[chess.id, 2]]);
@@ -208,6 +208,23 @@ test("CodeGraff keeps 25 grades per model, scores Stockfish zero and uses the co
   }
 });
 
+test("CodeGraff replaces the entire DeepSeek job and keeps the old review link", () => {
+  const runs = manifest.harnesses.find((h) => h.id === "codegraff").runs;
+  const prior = runs.find((r) => r.pr.endsWith("/116"));
+  const current = runs.find((r) => r.pr.endsWith("/117"));
+  const oldIds = new Set(read(prior.snapshot).trials.flatMap((t) => [t.id, ...t.replaced.map((v) => v.id)]));
+  const { trials } = read(current.snapshot);
+  assert.equal(trials.length, 25);
+  assert.ok(trials.every((t) => !oldIds.has(t.id) && t.replaced.length === 0));
+  assert.equal(trials.filter((t) => t.reward === 1).length, 23);
+  assert.match(prior.excluded, /#117/);
+  assert.equal(current.flags[0].trial, "cade6831-565b-448e-abb9-423cec20bcf4");
+  const html = reviewHTML(all, manifest, "../");
+  assert.match(html, /<tr id="run-116">.*id="source-116"/);
+  assert.match(html, /class="run-details" id="run-117"/);
+  assert.equal(html.match(/id="run-116"/g)?.length, 1);
+});
+
 test("December 22 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -219,10 +236,10 @@ test("December 22 scores include only the current submission for each model", ()
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
-    115: [22, 25], 116: [21, 25],
+    115: [22, 25], 117: [22, 25],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 112, 113], Closed: [101],
+    Superseded: [33, 40, 54, 56, 87, 88, 89, 96, 116], Withdrawn: [65, 77], Pending: [103, 112, 113], Closed: [101],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -232,11 +249,11 @@ test("December 22 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 2);
 });
 
-test("review accounts for every submission through #116 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #117 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 116;
+  const last = 117;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));

@@ -75,7 +75,11 @@ export function reviewHTML(boards, manifest, root) {
     <p class="empty-state" hidden>No matching submissions.</p>
     <section id="unranked"><h2>Unranked submissions · ${excluded} issues and PRs</h2>
     <div class="card review-table"><table class="archive"><thead><tr><th>Harness</th><th>GitHub</th><th>Status</th><th>Reason</th></tr></thead>
-    <tbody>${unranked.map((r) => `<tr><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}</td></tr>`).join("")}</tbody></table></div></section>
+    <tbody>${unranked.map((r) => {
+      // Keep links from earlier releases and issue replies working after a run moves to the archive.
+      const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
+      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}</td></tr>`;
+    }).join("")}</tbody></table></div></section>
   </div>`;
 }
 
