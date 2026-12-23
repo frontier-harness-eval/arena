@@ -7,7 +7,7 @@
    node scripts/snapshot-runta.mjs https://<port>-<runtime>.runta.dev/jobs/<job id> data/submissions/<file>.json [--agent-usage] */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { agentUsage, flyworkUsage, liteTrials, runtaTrials } from "./submission-utils.mjs";
+import { agentUsage, codeGraffUsage, flyworkUsage, liteTrials, runtaTrials } from "./submission-utils.mjs";
 
 const [link, out] = process.argv.slice(2);
 const m = /^(https:\/\/[^/]+\.runta\.dev)\/jobs\/([0-9a-f-]{36})$/.exec(link || "");
@@ -36,8 +36,9 @@ async function usage(r, id, t) {
   const a = r.agent_result || {};
   const counts = { input_tokens: a.n_input_tokens ?? null, cache_tokens: a.n_cache_tokens ?? null, output_tokens: a.n_output_tokens ?? null };
   if (!process.argv.includes("--agent-usage") || Object.values(counts).some((v) => v != null)) return counts;
-  // Installation failed before the agent could write a trajectory.
-  if (reward(r) == null && r.exception_info?.exception_type === "HarnessInstallError") return counts;
+  // A failed setup can leave no agent execution or trajectory.
+  if (reward(r) == null && (r.exception_info?.exception_type === "HarnessInstallError" ||
+      (r.exception_info && r.agent_execution === null && r.agent_result === null))) return counts;
   const files = `/trials/${id}/files/agent`;
   let trajectory;
   const flywork = t.agent_name?.startsWith("flywork-go-");
@@ -46,6 +47,7 @@ async function usage(r, id, t) {
   } catch (error) {
     if (!flywork) throw error;
   }
+  if (t.agent_name === "codegraff") return codeGraffUsage(trajectory, t.model_name, a.model_usage);
   // Flywork can report partial totals even when it marks usage as incomplete.
   const needEvents = flywork && (trajectory?.extra?.usage_complete === false || trajectory?.final_metrics?.total_prompt_tokens == null);
   const verified = needEvents ? flyworkUsage(await get(files + "/events.jsonl", true)) ?? counts : agentUsage(trajectory, t.model_name);

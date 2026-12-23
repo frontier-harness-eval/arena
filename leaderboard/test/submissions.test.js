@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentUsage, attemptCount, firstGraded, flyworkUsage, jobConfig, liteTrials, runtaTrials } from "../scripts/submission-utils.mjs";
+import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, runtaTrials } from "../scripts/submission-utils.mjs";
 import { boards, INFRA, LITE, PASS, TRIAL_FIELDS } from "../src/lite.js";
 import { methodRows } from "../src/method.js";
 import { reviewData, reviewHTML } from "../src/review.js";
@@ -166,6 +166,48 @@ test("new Runta snapshots preserve the harness versions and omit partial usage",
   }
 });
 
+test("CodeGraff turn counts must match the single model in the trial result", () => {
+  const agent = { name: "graff", model_name: "kimi-k3", version: "v1" };
+  const turn = { source: "agent", model_name: agent.model_name, metrics: { prompt_tokens: 20, completion_tokens: 5 } };
+  const cached = { ...turn, metrics: { ...turn.metrics, cached_tokens: 15 } };
+  const usage = { "kimi-k3": { n_input_tokens: 40, n_cache_tokens: 15, n_output_tokens: 10 } };
+  const check = (steps, totals = usage) => codeGraffUsage({ agent, steps }, agent.model_name, totals);
+  assert.deepEqual(check([{ source: "user" }, turn, cached]), {
+    input_tokens: 40, cache_tokens: 15, output_tokens: 10, agent_version: "v1",
+  });
+  assert.throws(() => check([turn]), /totals differ/);
+  assert.throws(() => check([turn, cached], { ...usage, other: {} }), /model mismatch/);
+  assert.throws(() => check([turn, { ...cached, model_name: "other" }]), /Invalid CodeGraff turn/);
+  assert.throws(() => check([turn, { ...cached, metrics: {} }]), /Invalid CodeGraff turn/);
+});
+
+test("CodeGraff keeps 25 grades per model, scores Stockfish zero and uses the correct list rates", () => {
+  const rows = reviewData(all, manifest).groups.flatMap((g) => g.rows).filter((r) => r.h.id === "codegraff");
+  assert.equal(rows.length, 2);
+  assert.ok(!all.find((b) => b.all).harnesses.some((h) => h.id === "codegraff"));
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  for (const { run, score, raw, flags } of rows) {
+    const { trials, source } = read(run.snapshot);
+    assert.equal(source, run.job);
+    assert.equal(run.attempts, 1);
+    assert.equal(new Set(trials.map((t) => t.task_name)).size, 25);
+    assert.ok(trials.every((t) => t.agent_version === run.version && firstGraded(t) === t));
+    const replaced = trials.flatMap((t) => t.replaced);
+    assert.equal(replaced.length, 2);
+    assert.ok(replaced.every((t) => t.reward === null));
+    const chess = trials.find((t) => t.task_name.endsWith("/chess-best-move"));
+    assert.deepEqual(flags.map((f) => [f.trial, f.flag]), [[chess.id, 2]]);
+    assert.deepEqual([score.priced, score.scored, score.successful], [25, 25, raw - 1]);
+    const [input, cached, output] = run.model === "kimi-k3" ? [3, 0.3, 15] : [0.3, 0.006, 1.2];
+    const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === run.model);
+    for (const row of rows) {
+      const t = trials.find((s) => s.task_name.split("/").at(-1) === data.tasks[row[at.task]]);
+      const total = (t.input_tokens - t.cache_tokens) * input + t.cache_tokens * cached + t.output_tokens * output;
+      assert.equal(row[at.cost_usd], Math.round(total / 100) / 10000);
+    }
+  }
+});
+
 test("December 22 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -177,6 +219,7 @@ test("December 22 scores include only the current submission for each model", ()
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
+    115: [22, 25], 116: [21, 25],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 87, 88, 89, 96], Withdrawn: [65, 77], Pending: [103, 112, 113], Closed: [101],
@@ -189,11 +232,11 @@ test("December 22 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 2);
 });
 
-test("review accounts for every submission through #114 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #116 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 114;
+  const last = 116;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));

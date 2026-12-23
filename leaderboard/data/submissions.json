@@ -13,7 +13,7 @@
   }
 },
 "models":[
-  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker and Runta","note":"The December 15, 17 and 22 jobs used the DeepSeek API alias deepseek-flash. The December 18 job used the OpenCode alias deepseek-v4.1-flash. None of the jobs fixed the version."},
+  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. The December 18 job used the OpenCode alias deepseek-v4.1-flash. None of the jobs fixed the version."},
   {"id":"swe-2-1","label":"SWE-2.1","effort":"default","attempts":1,"pricing":{"name":"Devin list price","url":"https://docs.devin.ai/desktop/chat/models"}}
 ],
 "flag_codes":{"1":"online solution lookup","2":"other reward hacking, or a method the maintainers count as failed"},
@@ -239,6 +239,14 @@
   ]},
   {"id":"pawch-agent","label":"Pawch Agent","community":true,"logo":"logos/pawch.svg","color":"#315ca6","runs":[
     {"model":"deepseek-v4.1-flash-1214","version":"2.7.0","pr":"https://github.com/frontier-harness-eval/arena/issues/114","job":"https://hub.harborframework.com/jobs/b2a0447a-0af6-4f24-b524-b0e922762c36","note":"On December 22, the DeepSeek API listed deepseek-flash as 1214. The job used this alias with maximum effort and native vision. It disabled context compaction. We checked the tool calls and output previews in pawch-trace.jsonl for all 100 trials. The agent checked for Stockfish but did not run it. The verifier passed rstan-to-pystan__wARbcqM after the agent timeout. We kept the grade and omitted the cost because the final token counts are missing."}
+  ]},
+  {"id":"codegraff","label":"CodeGraff","community":true,"logo":"logos/codegraff.svg","color":"#297d6e","note":"CodeGraff used one attempt per task. Each job retried two setup failures before the agent started. The launcher added guidance on background jobs, cleanup and output checks.","runs":[
+    {"model":"kimi-k3","version":"v0.302.74.115-runta.4","attempts":1,"pr":"https://github.com/frontier-harness-eval/arena/issues/115","job":"https://8082-865c0748-781e-4c09-8635-5e5f0a816c7d.runta.dev/jobs/ba4afb69-652a-4b7c-9f01-01cf807efab2","snapshot":"submissions/runta-ba4afb69.json","note":"The job used kimi-k3 on the Moonshot API with maximum effort and extra guidance on image inspection. The token totals match the 341 agent turns.","flags":[
+      {"trial":"30845dda-6069-4163-bf89-e7ff5cc261fd","flag":2,"task":"chess-best-move","reason":"Step 6 ran Stockfish on the supplied position at depth 22. It returned a mate in one."}
+    ]},
+    {"model":"deepseek-v4.1-flash-1214","version":"v0.302.74.115-runta.4","attempts":1,"pr":"https://github.com/frontier-harness-eval/arena/issues/116","job":"https://8082-bf183f25-5c4b-4d46-8e11-afa4e81c4b87.runta.dev/jobs/df285931-b20f-4254-9e8c-8439e41f299e","snapshot":"submissions/runta-df285931.json","price":{"input":0.3,"cached_input":0.006,"output":1.2,"source":"DeepSeek peak list price on December 23, 2026. https://api-docs.deepseek.com/quick_start/pricing/"},"note":"The job used deepseek-flash at maximum effort on December 23 from 01:14 to 02:24 UTC. DeepSeek listed this alias as 1214. The peak price applies to all 25 trials. The token totals match the 460 agent turns.","flags":[
+      {"trial":"890b99f3-7ca3-41e7-9191-a3d65bed7d31","flag":2,"task":"chess-best-move","reason":"Step 38 ran Stockfish on the supplied position at depth 24. Step 39 returned both mating moves."}
+    ]}
   ]}
 ],
 "unranked":[

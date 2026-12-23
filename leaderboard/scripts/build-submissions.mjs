@@ -5,8 +5,7 @@
    - outcome: reward 1 passes (a timed-out trial keeps its grade); reward 0 fails, or times out on AgentTimeoutError;
      no reward is an infra error, so it is not scored;
    - attempt: a task's trials numbered 1-4 in start order;
-   - cost: list price × Harbor's reported tokens, at the v1.1 run's prices (data/submissions.json), as that run is
-     priced; the submitter's provider bill is not comparable across harnesses;
+   - cost: the run's list rate, or the model rate by default, times the reported tokens;
    - run_seconds: trial start to finish, as the v1.1 run records it;
    - flag: the run's `flags` entry for the trial (Harbor trial id), else 0. Each entry records a reviewer's finding
      with its reason, so every trial-level override is listed in data/submissions.json.
@@ -138,8 +137,10 @@ for (const h of manifest.harnesses) {
   });
   for (const run of runs) {
     if (Object.hasOwn(versions, run.model)) throw new Error(`${h.id}: duplicate submission for ${run.model}`);
-    const mi = modelIndex.get(run.model), price = manifest.prices.models[run.model];
-    if (mi == null || !price) throw new Error(`${h.id}: no model or price for ${run.model}`);
+    const mi = modelIndex.get(run.model), price = run.price ?? manifest.prices.models[run.model];
+    if (mi == null || !price || ![price.input, price.cached_input, price.output].every((v) => Number.isFinite(v) && v >= 0)) {
+      throw new Error(`${h.id}: missing model or invalid price for ${run.model}`);
+    }
     const attempts = run.attempts ?? models[mi].attempts ?? ATTEMPTS;
     const { job, trials: submitted } = run.snapshot ? snapshotJob(run) : await harborJob(run.job);
     const c = job.config || {};

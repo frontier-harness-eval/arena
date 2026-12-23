@@ -29,6 +29,31 @@ export function agentUsage(trajectory, model) {
   return { input_tokens, cache_tokens, output_tokens };
 }
 
+/* CodeGraff records usage by model in result.json and by turn in the trajectory. */
+export function codeGraffUsage(trajectory, model, usage) {
+  const { agent, steps } = trajectory;
+  if (agent?.name !== "graff" || !agent.version || agent.model_name !== model ||
+      !usage?.[model] || Object.keys(usage).length !== 1) {
+    throw new Error("CodeGraff agent or model mismatch");
+  }
+  const turns = steps.filter((s) => s.source === "agent");
+  let input = 0, cached = 0, output = 0;
+  for (const { model_name, metrics: m } of turns) {
+    const counts = [m?.prompt_tokens, m?.cached_tokens ?? 0, m?.completion_tokens];
+    if (model_name !== model || !counts.every((n) => Number.isSafeInteger(n) && n >= 0) || counts[1] > counts[0]) {
+      throw new Error("Invalid CodeGraff turn");
+    }
+    input += m.prompt_tokens;
+    cached += m.cached_tokens ?? 0;
+    output += m.completion_tokens;
+  }
+  const reported = usage[model];
+  if (!turns.length || input !== reported.n_input_tokens || cached !== reported.n_cache_tokens || output !== reported.n_output_tokens) {
+    throw new Error("CodeGraff token totals differ");
+  }
+  return { input_tokens: input, cache_tokens: cached, output_tokens: output, agent_version: agent.version };
+}
+
 export function flyworkUsage(log) {
   const turns = new Set();
   let started = 0, last;
