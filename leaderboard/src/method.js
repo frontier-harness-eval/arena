@@ -34,8 +34,8 @@ export function methodRows(data, modelId) {
   const span = (sec) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${sec / 60}m` : `${+(sec / 3600).toFixed(1)}h`);
   const efforts = [...new Set(models.map((m) => m.effort || DASH))];
   const effort = efforts.length === 1
-    ? [efforts[0], `· every harness${models.length > 1 ? `, all ${models.length} models` : ""}`]
-    : [models.map((m) => `${m.label} ${m.effort || DASH}`).join(" · "), "· every harness"];
+    ? [efforts[0], `· reference setting${models.length > 1 ? `, all ${models.length} models` : ""}`]
+    : [models.map((m) => `${m.label} ${m.effort || DASH}`).join(" · "), "· reference settings"];
   return [
     ["Run settings", [
       ["dataset", data.dataset.name, `· ${int(r.tasks)} tasks`, data.dataset.url],

@@ -13,10 +13,11 @@ const [link, out] = process.argv.slice(2);
 const m = /^(https:\/\/[^/]+\.runta\.dev)\/jobs\/([0-9a-f-]{36})$/.exec(link || "");
 if (!m || !out) throw new Error("usage: snapshot-runta.mjs https://<host>.runta.dev/jobs/<job id> <out.json>");
 const [, origin, id] = m;
-async function get(p, text = false) {
+async function get(p, text = false, optional = false) {
   for (let tries = 1; ; tries++) {
     const res = await fetch(`${origin}/api/jobs/${id}${p}`);
     if (res.ok) return text ? res.text() : res.json();
+    if (optional && res.status === 404) return null;
     if (tries === 4) throw new Error(`${res.status} ${origin}/api/jobs/${id}${p}`);
     await new Promise((r) => setTimeout(r, 2000 * tries));
   }
@@ -43,7 +44,10 @@ async function usage(r, id, t) {
   let trajectory;
   const flywork = t.agent_name?.startsWith("flywork-go-");
   try {
-    trajectory = await get(files + "/trajectory.json");
+    // yoyo writes its usage summary only after the final agent event.
+    const yoyoTimeout = t.agent_name === "yoyo" && r.exception_info?.exception_type === "AgentTimeoutError";
+    trajectory = await get(files + "/trajectory.json", false, yoyoTimeout);
+    if (yoyoTimeout && trajectory === null) return counts;
   } catch (error) {
     if (!flywork) throw error;
   }
