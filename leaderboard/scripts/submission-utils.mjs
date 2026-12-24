@@ -54,6 +54,21 @@ export function codeGraffUsage(trajectory, model, usage) {
   return { input_tokens: input, cache_tokens: cached, output_tokens: output, agent_version: agent.version };
 }
 
+/* Lyra publishes token_usage.json inside each reviewed agent archive.
+   Its input total already includes cache hits. */
+export function lyraUsage(report, trial, model) {
+  if (!report || report.trial !== trial || report.model !== model || !Array.isArray(report.models) ||
+      report.models.length !== 1 || report.models[0] !== model || typeof report.model_version !== "string" || !report.model_version.trim()) {
+    throw new Error("Lyra trial or model mismatch");
+  }
+  const { input_tokens, cached_input_tokens: cache_tokens, output_tokens, requests, model_version } = report;
+  if (![input_tokens, cache_tokens, output_tokens, requests].every((n) => Number.isSafeInteger(n) && n >= 0) ||
+      !requests || !input_tokens || cache_tokens > input_tokens || report.aborted_requests !== 0) {
+    throw new Error("Invalid or incomplete Lyra token totals");
+  }
+  return { input_tokens, cache_tokens, output_tokens, requests, model_version };
+}
+
 export function flyworkUsage(log) {
   const turns = new Set();
   let started = 0, last;

@@ -4,14 +4,19 @@
    dashboard's trial list counts only uncached input), and the rollouts that Runta's retries replaced, so a reviewer
    can see what each retry discarded.
 
-   node scripts/snapshot-runta.mjs https://<port>-<runtime>.runta.dev/jobs/<job id> data/submissions/<file>.json [--agent-usage] */
+   node scripts/snapshot-runta.mjs https://<port>-<runtime>.runta.dev/jobs/<job id> data/submissions/<file>.json [--agent-usage | --lyra-usage <file>] */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { agentUsage, codeGraffUsage, flyworkUsage, liteTrials, runtaTrials } from "./submission-utils.mjs";
+import { agentUsage, codeGraffUsage, flyworkUsage, liteTrials, lyraUsage, runtaTrials } from "./submission-utils.mjs";
 
 const [link, out] = process.argv.slice(2);
 const m = /^(https:\/\/[^/]+\.runta\.dev)\/jobs\/([0-9a-f-]{36})$/.exec(link || "");
-if (!m || !out) throw new Error("usage: snapshot-runta.mjs https://<host>.runta.dev/jobs/<job id> <out.json>");
+const lyraIndex = process.argv.indexOf("--lyra-usage");
+const useLyraReports = lyraIndex !== -1;
+if (!m || !out || (useLyraReports && (!process.argv[lyraIndex + 1] || process.argv.includes("--agent-usage")))) {
+  throw new Error("usage: snapshot-runta.mjs <link> <out.json> [--agent-usage | --lyra-usage <file>]");
+}
+const reports = useLyraReports ? JSON.parse(readFileSync(process.argv[lyraIndex + 1], "utf8")) : null;
 const [, origin, id] = m;
 async function get(p, text = false, optional = false) {
   for (let tries = 1; ; tries++) {
@@ -36,6 +41,16 @@ const reward = (r) => r.verifier_result?.rewards?.reward ?? null;
 async function usage(r, id, t) {
   const a = r.agent_result || {};
   const counts = { input_tokens: a.n_input_tokens ?? null, cache_tokens: a.n_cache_tokens ?? null, output_tokens: a.n_output_tokens ?? null };
+  if (useLyraReports) {
+    if (r.id !== id || r.agent_info?.name !== "tianshu-lyra" || !r.trial_name || r.agent_info.model_info?.name !== t.model_name) {
+      throw new Error(`${id}: unexpected Lyra trial`);
+    }
+    const usage = lyraUsage(reports?.[id], r.trial_name, t.model_name);
+    if (Object.entries(counts).some(([key, value]) => value != null && value !== usage[key])) {
+      throw new Error(`${id}: Lyra token totals differ from result.json`);
+    }
+    return usage;
+  }
   if (!process.argv.includes("--agent-usage") || Object.values(counts).some((v) => v != null)) return counts;
   // A failed setup can leave no agent execution or trajectory.
   if (reward(r) == null && (r.exception_info?.exception_type === "HarnessInstallError" ||

@@ -34,7 +34,8 @@ const trialList = (flags) => `<ol>${flags.map((f) => {
 }).join("")}</ol>`;
 
 function runHTML({ h, run, score, raw, flags }, root) {
-  const id = "run-" + run.pr.split("/").at(-1);
+  const number = run.pr.split("/").at(-1);
+  const id = "run-" + number;
   const mark = h.logo ? `<img alt="" src="${root}static/${esc(h.logo)}">` : `<b style="background:${esc(h.color)}">${esc(h.label[0].toUpperCase())}</b>`;
   return `<tr>
     <th scope="row"><button aria-expanded="false" aria-controls="${id}"><span class="review-mark" aria-hidden="true">${mark}</span><span>${esc(h.label)}<small>${esc(run.version)}</small></span></button></th>
@@ -48,6 +49,8 @@ function runHTML({ h, run, score, raw, flags }, root) {
       ${h.note ? `<p>${esc(h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
+      ${run.previous ? `<details id="source-${esc(number)}"><summary>Earlier job (unranked)</summary>
+        <p>${esc(run.previous.reason)}</p>${trialList(run.previous.flags || [])}</details>` : ""}
     </td></tr>`;
 }
 
@@ -109,9 +112,12 @@ export function mountReview(root, boards, manifest, prefix) {
   // The review loads after the browser tries to open the link target.
   const target = document.getElementById(location.hash.slice(1));
   if (target && root.contains(target)) {
-    if (target.matches(".run-details")) {
-      target.previousElementSibling.querySelector("button").click();
-      target.previousElementSibling.scrollIntoView({ block: "center" });
+    const details = target.closest(".run-details");
+    if (details) {
+      details.previousElementSibling.querySelector("button").click();
+      // A new job can replace an unranked job in the same issue.
+      if (target.matches("details")) target.open = true;
+      details.previousElementSibling.scrollIntoView({ block: "center" });
     } else if (target.closest(".archive")) {
       target.closest("tr").scrollIntoView({ block: "center" });
     } else if (target.id === "unranked") target.scrollIntoView();

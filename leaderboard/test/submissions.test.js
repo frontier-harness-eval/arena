@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, runtaTrials } from "../scripts/submission-utils.mjs";
+import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, lyraUsage, runtaTrials } from "../scripts/submission-utils.mjs";
 import { boards, INFRA, LITE, PASS, TRIAL_FIELDS } from "../src/lite.js";
 import { pct, rankValue, usd } from "../src/format.js";
 import { methodRows } from "../src/method.js";
@@ -288,16 +288,52 @@ test("hya uses the fixed 1017 job and keeps the old review links", () => {
   assert.match(html, /<tr id="run-86">/);
 });
 
-test("the closed Tianshu-Lyra review records the missing log and keeps its penalty outside ranked totals", () => {
+test("Lyra reports must identify the trial and model and include complete token counts", () => {
+  const report = { trial: "trial-1", model: "deepseek-flash", models: ["deepseek-flash"], model_version: "DeepSeek-V4.1-Flash-1214",
+    input_tokens: 120, cached_input_tokens: 90, output_tokens: 5, requests: 2, aborted_requests: 0 };
+  const check = (changes) => lyraUsage({ ...report, ...changes }, report.trial, report.model);
+  assert.deepEqual(check({}), { input_tokens: 120, cache_tokens: 90, output_tokens: 5, requests: 2, model_version: report.model_version });
+  for (const change of [{ trial: "trial-2" }, { models: ["deepseek-flash", "other"] }, { model_version: null }]) {
+    assert.throws(() => check(change), /mismatch/);
+  }
+  for (const change of [{ cached_input_tokens: 121 }, { requests: 0 }, { aborted_requests: 1 }, { output_tokens: null }]) {
+    assert.throws(() => check(change), /token totals/);
+  }
+});
+
+test("Tianshu-Lyra uses the full replacement job and keeps the earlier review separate", () => {
   const { groups, unranked } = reviewData(all, manifest);
-  const closed = unranked.find((r) => r.sources.some((s) => s.endsWith("/112")));
-  assert.equal(closed.status, "Closed");
-  assert.match(closed.reason, /bf64a37b-6867-4385-b05c-680063fce232/);
-  assert.ok(!groups.some((g) => g.rows.some((r) => r.run.job === closed.job)));
-  const archive = reviewHTML(all, manifest, "../").split('id="source-112"')[1].split("</tr>")[0];
-  assert.ok(archive.includes("<td>Closed</td>"));
-  assert.match(archive, /4ebe5cb3-a417-4e64-913c-c125bc797d5b/);
-  assert.match(archive, /Pass scored zero/);
+  const { run, score, raw, flags } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/112"));
+  const { source, job, trials } = read(run.snapshot);
+  assert.equal(source, run.job);
+  assert.equal(job.id, "f4011727-59da-4d0f-b849-83ab3ca132ec");
+  assert.equal(run.model, "deepseek-v4.1-flash-1214");
+  assert.deepEqual(all.filter((b) => b.harnesses.some((h) => h.id === "tianshu-lyra")).map((b) => b.model), [run.model]);
+  assert.equal(new Set(trials.map((t) => t.id)).size, 100);
+  assert.ok(trials.every((t) => t.agent_name === "tianshu-lyra" && t.model_name === "deepseek-flash" &&
+    t.model_version === "DeepSeek-V4.1-Flash-1214" && t.replaced.length === 0));
+  assert.deepEqual(trials.filter((t) => t.error_type === "AgentTimeoutError").map((t) => t.reward), [1, 1]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced], [99, 98, 100, 100]);
+  assert.deepEqual(flags.map((f) => [f.trial, f.flag]), [["90a91709-10a9-4851-828f-5b96ec069f50", 1]]);
+  const sum = (key) => trials.reduce((n, t) => n + t[key], 0);
+  assert.deepEqual(["input_tokens", "cache_tokens", "output_tokens", "requests"].map(sum), [105326272, 102966388, 2932692, 2511]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  for (const row of data.trials.filter((r) => r[at.harness] === score.order)) {
+    const task = data.tasks[row[at.task]];
+    const t = trials.filter((s) => s.task_name.endsWith("/" + task))[row[at.attempt] - 1];
+    const total = (t.input_tokens - t.cache_tokens) * 0.15 + t.cache_tokens * 0.003 + t.output_tokens * 0.6;
+    assert.equal(row[at.cost_usd], Math.round(total / 100) / 10000);
+    assert.equal(row[at.flag], t.id === flags[0].trial ? 1 : 0);
+  }
+  assert.ok(!unranked.some((r) => r.sources.includes(run.pr)));
+  assert.notEqual(run.previous.job, source);
+  assert.ok(!trials.some((t) => t.id === run.previous.flags[0].trial));
+  const html = reviewHTML(all, manifest, "../");
+  assert.match(html, /class="run-details" id="run-112"/);
+  const previous = html.split('id="source-112"')[1].split("</details>")[0];
+  assert.match(previous, /bf64a37b-6867-4385-b05c-680063fce232/);
+  assert.match(previous, /4ebe5cb3-a417-4e64-913c-c125bc797d5b/);
+  assert.match(previous, /Pass scored zero/);
 });
 
 test("the closed MindsHub Anton 1214 submission stays separate from the ranked 1017 run", () => {
@@ -372,11 +408,11 @@ test("December 24 scores include only the current submission for each model", ()
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
-    115: [22, 25], 118: [82, 100], 119: [24, 25], 120: [91, 100],
+    112: [98, 100], 115: [22, 25], 118: [82, 100], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Closed: [101, 112, 113, 121],
+    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
