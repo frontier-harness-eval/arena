@@ -5,7 +5,8 @@
    - outcome: reward 1 passes (a timed-out trial keeps its grade); reward 0 fails, or times out on AgentTimeoutError;
      no reward is an infra error, so it is not scored;
    - attempt: a task's trials numbered 1-4 in start order;
-   - cost: the run's list rate, or the model rate by default, times the reported tokens;
+   - cost: the run's list rate, or the model rate by default, times the reported tokens. Trials listed in
+     incompleteUsage keep their grades and durations but have no token counts or cost;
    - run_seconds: trial start to finish, as the v1.1 run records it;
    - flag: the run's `flags` entry for the trial (Harbor trial id), else 0. Each entry records a reviewer's finding
      with its reason, so every trial-level override is listed in data/submissions.json.
@@ -162,10 +163,17 @@ for (const h of manifest.harnesses) {
       if (trial?.reward !== 1) throw new Error(`${run.job}: flagged trial ${f.trial} is not a verifier pass in the job`);
       if (f.task && f.task !== trial.task_name.split("/").pop()) throw new Error(`${run.job}: wrong task for ${f.trial}`);
     }
+    const incomplete = new Set(run.incompleteUsage ?? []);
+    if (incomplete.size !== (run.incompleteUsage ?? []).length) throw new Error(`${run.job}: duplicate incomplete usage entry`);
+    for (const id of incomplete) {
+      if (!items.some((t) => t.id === id)) throw new Error(`${run.job}: unknown trial with incomplete usage ${id}`);
+    }
     for (const [task, ts] of byTask) {
       ts.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)).forEach((t, a) => {
+        const usage = incomplete.has(t.id) ? null : t;
         const row = { task: taskIndex.get(task), harness: hi, model: mi, attempt: a + 1, outcome: outcome(t), flag: flags.get(t.id) || 0,
-          cost_usd: t.input_tokens == null ? null : listCost(t, price), input_tokens: t.input_tokens, cached_tokens: cachedTokens(t), run_seconds: seconds(t) };
+          cost_usd: usage?.input_tokens == null ? null : listCost(usage, price), input_tokens: usage?.input_tokens,
+          cached_tokens: usage ? cachedTokens(usage) : null, run_seconds: seconds(t) };
         added.push(TRIAL_FIELDS.map((f) => row[f] ?? null));
       });
     }

@@ -134,6 +134,10 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
   assert.deepEqual(counts(prior, "dwoagent"), [92, 100]);
   assert.ok(!entries(latest).some((h) => h.id === "dwoagent"));
   assert.deepEqual(counts(prior, "flywork"), [90, 100]);
+  assert.deepEqual(counts("all", "flywork"), [415, 500]);
+  assert.deepEqual(counts(latest, "agh"), [95, 100]);
+  assert.deepEqual(counts(prior, "agh"), [94, 100]);
+  assert.deepEqual(counts("all", "agh"), [454, 500]);
   assert.deepEqual(counts(prior, "mindshub-anton"), [85, 98]);
   for (const m of ["all", prior]) {
     assert.ok(!entries(m).some((h) => h.id === "pawch-agent"));
@@ -284,6 +288,17 @@ test("hya uses the fixed 1017 job and keeps the old review links", () => {
   assert.match(html, /<tr id="run-86">/);
 });
 
+test("the pending Tianshu-Lyra review records the missing log and keeps its penalty outside ranked totals", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const pending = unranked.find((r) => r.sources.some((s) => s.endsWith("/112")));
+  assert.equal(pending.status, "Pending");
+  assert.match(pending.reason, /bf64a37b-6867-4385-b05c-680063fce232/);
+  assert.ok(!groups.some((g) => g.rows.some((r) => r.run.job === pending.job)));
+  const archive = reviewHTML(all, manifest, "../").split('id="source-112"')[1].split("</tr>")[0];
+  assert.match(archive, /4ebe5cb3-a417-4e64-913c-c125bc797d5b/);
+  assert.match(archive, /Pass scored zero/);
+});
+
 test("the closed Flywork run stays outside ranked scores and penalties", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const closed = unranked.find((r) => r.sources.some((s) => s.endsWith("/121")));
@@ -298,7 +313,44 @@ test("the closed Flywork run stays outside ranked scores and penalties", () => {
   assert.ok(archive.includes("Pass scored zero") && archive.includes("Already failed"));
 });
 
-test("December 23 scores include only the current submission for each model", () => {
+test("AGH keeps grades for interrupted requests and prices only complete usage", () => {
+  const runs = reviewData(all, manifest).groups.flatMap((g) => g.rows).filter((r) => r.h.id === "agh");
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const missing = { 124: 1, 126: 2, 127: 3, 128: 1 };
+  assert.equal(runs.length, 6);
+  for (const { run, score, flags } of runs) {
+    const n = Number(run.pr.split("/").at(-1));
+    const omitted = missing[n] ?? 0;
+    assert.equal(new Set(run.incompleteUsage).size, omitted);
+    assert.equal(score.priced, 100 - omitted);
+    assert.equal(flags.length, n === 124 ? 4 : n === 125 ? 1 : 0);
+    assert.ok(flags.every((f) => f.flag === 2 && f.task === "chess-best-move" && /Stockfish/.test(f.reason)));
+    const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === run.model);
+    const unpriced = rows.filter((t) => t[at.cost_usd] === null);
+    assert.equal(unpriced.length, omitted);
+    assert.ok(unpriced.every((t) => t[at.input_tokens] === null && t[at.cached_tokens] === null && t[at.run_seconds] > 0));
+    if (n === 123) assert.deepEqual([run.price.input, run.price.cached_input, run.price.output], [0.3, 0.006, 1.2]);
+  }
+});
+
+test("Flywork Muse keeps two first grades and scores the second model call as zero", () => {
+  const { run, score, flags, raw } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/129"));
+  const { trials, source } = read(run.snapshot);
+  assert.equal(source, run.job);
+  assert.ok(trials.every((t) => t.agent_version === run.version && t.model_name === "fai/Muse-Spark-Open-NVFP4"));
+  assert.equal(trials.filter((t) => t.reward === 1).length, 72);
+  const first = trials.map(firstGraded);
+  const retries = first.filter((t) => t.replaced.length);
+  assert.equal(retries.length, 2);
+  assert.ok(retries.every((t) => t.reward === 0 && t.input_tokens === null && t.id === t.replaced[0].id));
+  assert.equal(first.filter((t) => t.reward === 1).length, raw);
+  assert.equal(first.filter((t) => t.input_tokens != null).length, score.priced);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced], [71, 70, 100, 77]);
+  assert.deepEqual(flags.map((f) => [f.trial, f.category]), [["445133fe-c9c5-464c-abb1-facb2ee476ce", "model"]]);
+  assert.ok(first.some((t) => t.id === flags[0].trial && t.task_name.endsWith("/code-from-image") && t.reward === 1));
+});
+
+test("December 24 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -310,6 +362,7 @@ test("December 23 scores include only the current submission for each model", ()
     95: [89, 100], 97: [91, 100], 98: [91, 99], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     115: [22, 25], 118: [82, 100], 119: [24, 25], 120: [91, 100],
+    123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [112, 113], Closed: [101, 121],
@@ -317,16 +370,16 @@ test("December 23 scores include only the current submission for each model", ()
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
   const pooled = all.find((b) => b.all).harnesses.map((h) => h.id);
-  for (const id of ["arcus", "hya", "suzent", "tunc-cli"]) assert.ok(pooled.includes(id));
-  assert.ok(!pooled.includes("flywork") && !pooled.includes("dwoagent"));
-  assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 2);
+  for (const id of ["arcus", "hya", "suzent", "tunc-cli", "flywork", "agh"]) assert.ok(pooled.includes(id));
+  assert.ok(!pooled.includes("dwoagent"));
+  assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #122 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #129 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 122;
+  const last = 129;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
