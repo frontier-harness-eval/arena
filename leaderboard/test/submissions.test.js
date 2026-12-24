@@ -284,17 +284,17 @@ test("hya uses the fixed 1017 job and keeps the old review links", () => {
   assert.match(html, /<tr id="run-86">/);
 });
 
-test("pending Flywork evidence stays outside ranked scores and penalties", () => {
+test("the closed Flywork run stays outside ranked scores and penalties", () => {
   const { groups, unranked } = reviewData(all, manifest);
-  const pending = unranked.find((r) => r.sources.some((s) => s.endsWith("/121")));
-  assert.deepEqual(pending.flags.map((f) => f.reward).sort(), [0, 0, 1]);
+  const closed = unranked.find((r) => r.sources.some((s) => s.endsWith("/121")));
+  assert.deepEqual(closed.flags.map((f) => f.reward).sort(), [0, 0, 1]);
   const rows = groups.flatMap((g) => g.rows);
-  assert.ok(!rows.some((r) => r.run.job === pending.job));
+  assert.ok(!rows.some((r) => r.run.job === closed.job));
   const html = reviewHTML(all, manifest, "../");
   assert.ok(html.includes(rows.flatMap((r) => r.flags).length + " passes scored zero"));
   const archive = html.split('id="source-121"')[1].split("</tr>")[0];
-  assert.ok(!archive.includes(pending.job));
-  for (const f of pending.flags) assert.ok(archive.includes(f.trial));
+  assert.ok(archive.includes("<td>Closed</td>") && !archive.includes(closed.job));
+  for (const f of closed.flags) assert.ok(archive.includes(f.trial));
   assert.ok(archive.includes("Pass scored zero") && archive.includes("Already failed"));
 });
 
@@ -312,7 +312,7 @@ test("December 23 scores include only the current submission for each model", ()
     115: [22, 25], 118: [82, 100], 119: [24, 25], 120: [91, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [112, 113, 121], Closed: [101],
+    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [112, 113], Closed: [101, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
