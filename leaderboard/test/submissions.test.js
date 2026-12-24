@@ -288,13 +288,14 @@ test("hya uses the fixed 1017 job and keeps the old review links", () => {
   assert.match(html, /<tr id="run-86">/);
 });
 
-test("the pending Tianshu-Lyra review records the missing log and keeps its penalty outside ranked totals", () => {
+test("the closed Tianshu-Lyra review records the missing log and keeps its penalty outside ranked totals", () => {
   const { groups, unranked } = reviewData(all, manifest);
-  const pending = unranked.find((r) => r.sources.some((s) => s.endsWith("/112")));
-  assert.equal(pending.status, "Pending");
-  assert.match(pending.reason, /bf64a37b-6867-4385-b05c-680063fce232/);
-  assert.ok(!groups.some((g) => g.rows.some((r) => r.run.job === pending.job)));
+  const closed = unranked.find((r) => r.sources.some((s) => s.endsWith("/112")));
+  assert.equal(closed.status, "Closed");
+  assert.match(closed.reason, /bf64a37b-6867-4385-b05c-680063fce232/);
+  assert.ok(!groups.some((g) => g.rows.some((r) => r.run.job === closed.job)));
   const archive = reviewHTML(all, manifest, "../").split('id="source-112"')[1].split("</tr>")[0];
+  assert.ok(archive.includes("<td>Closed</td>"));
   assert.match(archive, /4ebe5cb3-a417-4e64-913c-c125bc797d5b/);
   assert.match(archive, /Pass scored zero/);
 });
@@ -365,7 +366,7 @@ test("December 24 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [112, 113], Closed: [101, 121],
+    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [113], Closed: [101, 112, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
