@@ -5,6 +5,17 @@ export const DASH = "N/A";
 export const pct = (v, d = 1) => (isNum(v) ? `${(v * 100).toFixed(d)}%` : DASH);
 export const int = (v) => (isNum(v) ? Math.round(v).toLocaleString("en-US") : DASH);
 
+export function rankValue(row, chart) {
+  const value = row[chart.metric];
+  const text = value == null ? DASH : chart.format(value);
+  if (chart.metric !== "pass_rate") return { html: esc(text), label: text };
+  const { successful, scored } = row;
+  return {
+    html: `${esc(text)}<span class="trial-count">${successful}/${scored}</span>`,
+    label: `${text}, ${successful} of ${scored} scored trials passed`,
+  };
+}
+
 export function usd(v) {
   if (!isNum(v)) return DASH;
   if (v === 0) return "$0";

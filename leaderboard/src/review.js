@@ -82,7 +82,7 @@ export function reviewHTML(boards, manifest, root) {
     <tbody>${unranked.map((r) => {
       // Keep links from earlier releases and issue replies working after a run moves to the archive.
       const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
-      const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${source(r.job, "Public job")}${trialList(r.flags)}</details>` : "";
+      const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${trialList(r.flags)}</details>` : "";
       return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}</td></tr>`;
     }).join("")}</tbody></table></div></section>
   </div>`;

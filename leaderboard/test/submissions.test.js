@@ -3,12 +3,32 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, runtaTrials } from "../scripts/submission-utils.mjs";
 import { boards, INFRA, LITE, PASS, TRIAL_FIELDS } from "../src/lite.js";
+import { pct, rankValue, usd } from "../src/format.js";
 import { methodRows } from "../src/method.js";
 import { reviewData, reviewHTML } from "../src/review.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL("../data/" + name, import.meta.url)));
 const data = read("lite.json"), manifest = read("submissions.json");
 const all = boards(data);
+
+test("pass rate rows show adjusted passes and scored attempts for each board", () => {
+  const chart = { metric: "pass_rate", format: pct };
+  for (const [model, harness, passes, scored] of [
+    ["kimi-k3", "codegraff", 22, 25], // One verifier pass scored zero.
+    ["deepseek-v4.1-flash-1017", "hya", 91, 100],
+    ["glm-5.3", "hya", 93, 99], // One trial had no grade.
+    ["all", "hya", 450, 498],
+  ]) {
+    const h = all.find((b) => b.model === model).harnesses.find((r) => r.id === harness);
+    const rate = pct(passes / scored);
+    assert.deepEqual(rankValue(h, chart), {
+      html: `${rate}<span class="trial-count">${passes}/${scored}</span>`,
+      label: `${rate}, ${passes} of ${scored} scored trials passed`,
+    });
+  }
+  const cost = { metric: "cost_per_pass", format: usd };
+  assert.deepEqual(rankValue({ cost_per_pass: null }, cost), { html: "N/A", label: "N/A" });
+});
 
 test("agent usage includes cached input once and rejects incomplete or inconsistent logs", () => {
   const final_metrics = { total_prompt_tokens: 100, total_cached_tokens: 90, total_completion_tokens: 20 };
@@ -273,6 +293,7 @@ test("pending Flywork evidence stays outside ranked scores and penalties", () =>
   const html = reviewHTML(all, manifest, "../");
   assert.ok(html.includes(rows.flatMap((r) => r.flags).length + " passes scored zero"));
   const archive = html.split('id="source-121"')[1].split("</tr>")[0];
+  assert.ok(!archive.includes(pending.job));
   for (const f of pending.flags) assert.ok(archive.includes(f.trial));
   assert.ok(archive.includes("Pass scored zero") && archive.includes("Already failed"));
 });
@@ -301,13 +322,13 @@ test("December 23 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 2);
 });
 
-test("review accounts for every submission through #121 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #122 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 121;
+  const last = 122;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
-  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109];
+  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const html = reviewHTML(all, manifest, "../");

@@ -1,7 +1,7 @@
 /* The Arena leaderboard page: one board per model (All models at the site root, each model at <model id>/), drawn
    from data/lite.json in the main dashboard's v1.1 leaderboard layout: the pass rate against cost (or time) plot,
    rankings with task previews, a sticky rail with the model selector and section links, and the methodology. */
-import { DASH, dur, esc, pct, usd } from "./format.js";
+import { DASH, dur, esc, pct, rankValue, usd } from "./format.js";
 import { COMMUNITY_MARK, boards, harnessLabel } from "./lite.js";
 import { methodRows } from "./method.js";
 import { REPO_URL, participateHTML } from "./participate.js";
@@ -199,9 +199,11 @@ function chartHTML(v, chart) {
       return (chart.ascending ? d : -d) || b.pass_rate - a.pass_rate || v.label(a.id).localeCompare(v.label(b.id));
     });
   const max = Math.max(...rows.map((h) => h[chart.metric] ?? 0), 1e-9);
-  return `<article class="chart-panel" id="${chart.id}"><header><h2>${esc(chart.title)}</h2></header><div class="rank-list">${rows.map((h, i) => {
+  const legend = chart.metric === "pass_rate" ? "<small>Passed / scored</small>" : "";
+  return `<article class="chart-panel" id="${chart.id}"><header><h2>${esc(chart.title)}</h2>${legend}</header><div class="rank-list">${rows.map((h, i) => {
     const val = h[chart.metric], width = chart.metric === "pass_rate" ? val * 100 : val == null ? 2 : Math.max((val / max) * 100, 2);
-    return `<div class="metric-row" data-harness="${esc(h.id)}" data-chart="${chart.id}"><button class="rank-row" type="button" aria-expanded="false" aria-label="${esc(`${v.label(h.id)}: ${val == null ? DASH : chart.format(val)}. Show tasks`)}"><span class="rank">${String(chart.rank ? h[chart.rank] : i + 1).padStart(2, "0")}</span><span class="harness-name">${logoHTML(v, h.id)}<span>${nameHTML(v.meta(h.id))}</span></span><span class="bar-track"><i style="width:${width}%;background:${v.color(h.id)}"></i></span><strong>${val == null ? DASH : chart.format(val)}</strong></button></div>`;
+    const { html, label } = rankValue(h, chart);
+    return `<div class="metric-row" data-harness="${esc(h.id)}" data-chart="${chart.id}"><button class="rank-row" type="button" aria-expanded="false" aria-label="${esc(`${v.label(h.id)}: ${label}. Show tasks`)}"><span class="rank">${String(chart.rank ? h[chart.rank] : i + 1).padStart(2, "0")}</span><span class="harness-name">${logoHTML(v, h.id)}<span>${nameHTML(v.meta(h.id))}</span></span><span class="bar-track"><i style="width:${width}%;background:${v.color(h.id)}"></i></span><strong>${html}</strong></button></div>`;
   }).join("")}</div></article>`;
 }
 

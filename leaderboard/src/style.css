@@ -141,7 +141,7 @@ h1, h2, h3, p { margin: 0; }
 .chart-panel > header { padding: 0 0 8px; }
 .chart-panel h2 { font-size: 13px; font-weight: 600; }
 .rank-list { display: grid; }
-.rank-row { width: 100%; display: grid; grid-template-columns: 24px minmax(110px, 170px) minmax(60px, 1fr) 76px; align-items: center; gap: 9px; min-height: 34px; padding: 0 6px; border-radius: 4px; text-align: left; transition: background-color .14s; }
+.rank-row { width: 100%; display: grid; grid-template-columns: 24px minmax(110px, 170px) minmax(60px, 1fr) var(--value-width, 76px); align-items: center; gap: 9px; min-height: 34px; padding: 0 6px; border-radius: 4px; text-align: left; transition: background-color .14s; }
 .rank-row:is(:hover, :focus-visible), .rank-row[aria-expanded="true"] { background: var(--surface-2); outline: none; }
 .rank { color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
 .harness-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
@@ -155,6 +155,10 @@ h1, h2, h3, p { margin: 0; }
 .bar-track { display: block; height: 14px; background: var(--surface-3); border-radius: 3px; overflow: hidden; }
 .bar-track i { display: block; height: 100%; min-width: 2px; border-radius: 3px; }
 .rank-row strong { text-align: right; font-family: var(--mono); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+#quality { --value-width: 118px; }
+#quality > header { display: flex; align-items: baseline; justify-content: space-between; padding-right: 6px; }
+#quality > header small { font-size: 12px; color: var(--ink-2); }
+.trial-count { display: inline-block; min-width: 7ch; margin-left: 12px; font-size: 12px; color: var(--ink-2); }
 .logo-box { display: inline-block; flex: none; width: 22px; height: 22px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
 .logo-box > img, .logo-box > span { display: block; width: 100%; height: 100%; object-fit: cover; }
 .logo-box > span { border-radius: 50%; }
@@ -224,13 +228,17 @@ a.button-link.button-white:focus-visible { box-shadow: inset 0 0 0 1px var(--but
   .scatter-plot { margin-left: 52px; }
   .scatter-axis-y { left: -46px; }
   .scatter-axis-x { margin-left: 52px; }
-  .rank-row { grid-template-columns: 20px minmax(96px, 128px) minmax(36px, 1fr) 62px; gap: 7px; padding: 0 4px; }
+  .rank-row { grid-template-columns: 20px minmax(96px, 128px) minmax(36px, 1fr) var(--value-width, 62px); gap: 7px; padding: 0 4px; }
   .harness-name { font-size: 12.5px; gap: 6px; }
   .harness-name .logo-box { width: 18px; height: 18px; border-radius: 5px; }
   .rank-row strong { font-size: 12px; }
   .method-table td:first-child { white-space: normal; width: 36%; padding-right: 10px; }
 }
 @media (max-width: 480px) { .brand-name { display: none; } .brand-pill { margin-left: 0; } }
+@media (max-width: 400px) {
+  #quality { --value-width: 62px; }
+  .trial-count { display: block; margin-left: 0; font-size: 11px; }
+}
 @media (hover: none) { .rank-row:hover { background: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
