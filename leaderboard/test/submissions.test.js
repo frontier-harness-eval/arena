@@ -300,6 +300,16 @@ test("the closed Tianshu-Lyra review records the missing log and keeps its penal
   assert.match(archive, /Pass scored zero/);
 });
 
+test("the closed MindsHub Anton 1214 submission stays separate from the ranked 1017 run", () => {
+  const archive = reviewHTML(all, manifest, "../").split('id="source-113"')[1].split("</tr>")[0];
+  assert.ok(archive.includes("<td>Closed</td>"));
+  assert.match(archive, /DeepSeek 1214/);
+  assert.match(archive, /12 trials, including 11 passes/);
+  const anton = data.harnesses.find((h) => h.id === "mindshub-anton");
+  assert.ok(!anton.submissions.some((s) => s.pr.endsWith("/113")));
+  assert.ok(anton.submissions.some((s) => s.model === "deepseek-v4.1-flash-1017" && s.pr.endsWith("/74")));
+});
+
 test("the closed Flywork run stays outside ranked scores and penalties", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const closed = unranked.find((r) => r.sources.some((s) => s.endsWith("/121")));
@@ -366,7 +376,7 @@ test("December 24 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Pending: [113], Closed: [101, 112, 121],
+    Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Closed: [101, 112, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
