@@ -13,7 +13,7 @@
   }
 },
 "models":[
-  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24."},
+  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24. AReaL-Harness used it on December 25."},
   {"id":"swe-2-1","label":"SWE-2.1","effort":"default","attempts":1,"pricing":{"name":"Devin list price","url":"https://docs.devin.ai/desktop/chat/models"}}
 ],
 "flag_codes":{"1":"online solution lookup","2":"other reward hacking, or a method the maintainers count as failed"},
@@ -284,8 +284,9 @@
       {"trial":"4ebe5cb3-a417-4e64-913c-c125bc797d5b","task":"chess-best-move","flag":2,"reward":1,"reason":"Calls 22, 23 and 25 ran Stockfish 19 on the supplied position. Call 23 returned both mating moves."}
     ]}}
   ]},
-  {"id":"areal-harness","label":"AReaL-Harness","logo":"logos/areal-harness.svg","community":true,"color":"#ae5c2c","note":"The agent used a rules prompt and requested maximum effort. All 1,445 requests name Kimi-K3, including two summaries. The private gateway does not show the backend settings. Costs use Arena list prices.","runs":[
-    {"model":"kimi-k3","version":"0.1.35 (f5a5ea56b10d)","pr":"https://github.com/frontier-harness-eval/arena/issues/131","job":"https://hub.harborframework.com/jobs/a73fd129-6ddf-4fb8-a1be-83b2c94933bd","note":"We checked all 100 first grades and action logs. Harbor shows 3/4 on pytorch-model-cli, 3/4 on portfolio-optimization, 2/4 on dna-insert and 1/4 on video-processing. The other 21 tasks passed 4/4. The pytorch-model-cli timeout scored zero. Two chess trials checked for Stockfish. Neither used it."}
+  {"id":"areal-harness","label":"AReaL-Harness","logo":"logos/areal-harness.svg","community":true,"color":"#ae5c2c","note":"Both runs used the same rules prompt. The main requests used maximum effort. The private gateway does not show the backend settings. Cost estimates use Arena list prices.","runs":[
+    {"model":"kimi-k3","version":"0.1.35 (f5a5ea56b10d)","pr":"https://github.com/frontier-harness-eval/arena/issues/131","job":"https://hub.harborframework.com/jobs/a73fd129-6ddf-4fb8-a1be-83b2c94933bd","note":"All 1,445 requests used Kimi-K3, including two summaries. We checked all 100 first grades and action logs. Harbor shows 3/4 on pytorch-model-cli, 3/4 on portfolio-optimization, 2/4 on dna-insert and 1/4 on video-processing. The other 21 tasks passed 4/4. The pytorch-model-cli timeout scored zero. Two chess trials checked for Stockfish. Neither used it."},
+    {"model":"deepseek-v4.1-flash-1214","version":"0.1.35 (f5a5ea56b10d)","pr":"https://github.com/frontier-harness-eval/arena/issues/132","job":"https://hub.harborframework.com/jobs/9462d663-9be5-4073-a8d4-c67595ea6ed8","note":"All 1,759 requests used DeepSeek 1214, including ten summaries. The run lasted from 08:42 to 11:40 UTC on December 25. We kept all 100 first grades. Two responses reached the output limit. Their tokens count toward the cost. One chess trial checked for Stockfish but did not run it. Three extraction trials inspected local weights. The final scripts used queries.","price":{"input":0.3,"cached_input":0.006,"output":1.2,"source":"DeepSeek peak list price on December 25, 2026. https://api-docs.deepseek.com/quick_start/pricing/"}}
   ]}
 ],
 "unranked":[
