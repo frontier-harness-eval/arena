@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { agentUsage, attemptCount, codeGraffUsage, firstGraded, flyworkUsage, jobConfig, liteTrials, lyraUsage, runtaTrials } from "../scripts/submission-utils.mjs";
-import { boards, INFRA, LITE, PASS, TRIAL_FIELDS } from "../src/lite.js";
+import { boards, INFRA, LITE, PASS, TIMEOUT, TRIAL_FIELDS } from "../src/lite.js";
 import { pct, rankValue, usd } from "../src/format.js";
 import { methodRows } from "../src/method.js";
 import { reviewData, reviewHTML } from "../src/review.js";
@@ -397,6 +397,26 @@ test("Flywork Muse keeps two first grades and scores the second model call as ze
   assert.ok(first.some((t) => t.id === flags[0].trial && t.task_name.endsWith("/code-from-image") && t.reward === 1));
 });
 
+test("AReaL-Harness uses the first Harbor grades and complete usage on Kimi-K3", () => {
+  const { h, run, score, raw, flags } = reviewData(all, manifest).groups.flatMap((g) => g.rows)
+    .find((r) => r.run.pr.endsWith("/131"));
+  assert.equal(run.model, "kimi-k3");
+  assert.deepEqual(all.filter((b) => b.harnesses.some((r) => r.id === h.id)).map((b) => b.model), ["kimi-k3"]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [93, 93, 100, 100, 0]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const rows = data.trials.filter((t) => t[at.harness] === score.order);
+  const passes = { "pytorch-model-cli": 3, "portfolio-optimization": 3, "dna-insert": 2, "video-processing": 1 };
+  for (const [i, task] of data.tasks.entries()) {
+    const trials = rows.filter((t) => t[at.task] === i);
+    assert.deepEqual(trials.map((t) => t[at.attempt]), [1, 2, 3, 4], task);
+    assert.equal(trials.filter((t) => t[at.outcome] === PASS).length, passes[task] ?? 4, task);
+  }
+  assert.deepEqual(rows.filter((t) => t[at.outcome] === TIMEOUT).map((t) => data.tasks[t[at.task]]), ["pytorch-model-cli"]);
+  const sum = (field) => rows.reduce((total, t) => total + t[at[field]], 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), sum("run_seconds")], [35302292, 30048256, 25119]);
+  assert.equal(sum("cost_usd").toFixed(4), "44.1814");
+});
+
 test("December 24 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -410,6 +430,7 @@ test("December 24 scores include only the current submission for each model", ()
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 118: [82, 100], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
+    131: [93, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 86, 87, 88, 89, 96, 103, 116, 117], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -422,13 +443,13 @@ test("December 24 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #129 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #131 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 129;
+  const last = 131;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
-  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122];
+  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const html = reviewHTML(all, manifest, "../");

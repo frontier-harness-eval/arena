@@ -4,9 +4,9 @@
   <a href="https://arena.frontierharness.org/"><img alt="Live leaderboard" src="https://img.shields.io/badge/live-leaderboard-ff6418?style=flat-square" /></a>
   <a href="https://hub.harborframework.com/datasets/frontier-harness-eval/frontier-harness-eval-lite"><img alt="Lite dataset v1.0.0" src="https://img.shields.io/badge/dataset-v1.0.0-222222?style=flat-square" /></a>
   <img alt="7 models" src="https://img.shields.io/badge/models-7-5019c5?style=flat-square" />
-  <img alt="43 harness configurations" src="https://img.shields.io/badge/configurations-43-3979b8?style=flat-square" />
+  <img alt="44 harness configurations" src="https://img.shields.io/badge/configurations-44-3979b8?style=flat-square" />
   <img alt="25 tasks" src="https://img.shields.io/badge/tasks-25-168a7d?style=flat-square" />
-  <img alt="17,325 trials" src="https://img.shields.io/badge/trials-17%2C325-222222?style=flat-square" />
+  <img alt="17,425 trials" src="https://img.shields.io/badge/trials-17%2C425-222222?style=flat-square" />
 </p>
 
 <p align="center">
@@ -52,12 +52,13 @@ The original 22 configurations each ran 500 scored attempts across five models. 
 
 ### Submitted results
 
-The December 24 review covered 117 submissions through [#129](https://github.com/frontier-harness-eval/arena/issues/129). The leaderboard includes 67 runs from 21 community harnesses. The [submission review](https://arena.frontierharness.org/review/) gives the status of the other 50 submissions. Select a run to see its grades, penalties, trial IDs and costs.
+The December 24 review covered 118 submissions through [#131](https://github.com/frontier-harness-eval/arena/issues/131). The leaderboard includes 68 runs from 22 community harnesses. The [submission review](https://arena.frontierharness.org/review/) gives the status of the other 50 submissions. Select a run to see its grades, penalties, trial IDs and costs.
 
-Of 6,325 community trials, 6,293 had grades. We scored **68 of 5,649 verifier passes as failures**, leaving 5,581 passes. We found 14 online lookups, 51 uses of Stockfish and three trials in which a second model read the supplied code image. A search for the exact task, hidden tests or answers scores zero even if it returns no match. We exclude general documentation, package downloads, locally blocked searches and checks for an engine's presence from penalties.
+Of 6,425 community trials, 6,393 had grades. We scored **68 of 5,742 verifier passes as failures**, leaving 5,674 passes. We found 14 online lookups, 51 uses of Stockfish and three trials in which a second model read the supplied code image. A search for the exact task, hidden tests or answers scores zero even if it returns no match. We exclude general documentation, package downloads, locally blocked searches and checks for an engine's presence from penalties.
 
 We checked the tool calls and output previews for all 100 Pawch trials on December 22. We checked the available logs for all 1,002 verifier passes in the 11 runs added on December 21. Some Flywork logs end early. Some angelX commands end at the log length limit. We kept earlier decisions for historical trials with missing logs. The v1.1 baseline logs are unpublished. The [submission manifest](leaderboard/data/submissions.json) records the trial IDs and reasons for each penalty. Costs use the reported tokens and list prices. We omit missing or incomplete token counts. The [Nomos jobs](https://github.com/frontier-harness-eval/arena/pull/67) lack separate reasoning token counts, so their costs are unknown.
 
+- **AReaL-Harness (community)** [`0.1.35`](https://github.com/areal-project/AReaL-Harness/commit/f5a5ea56b10d302b41ce6dfa35541c63615c7593) scored 93/100 on [Kimi-K3](https://arena.frontierharness.org/review/#run-131). We checked all 100 action logs. The verifier showed 3/4 on `pytorch-model-cli`, 3/4 on `portfolio-optimization`, 2/4 on `dna-insert` and 1/4 on `video-processing`. The other 21 tasks passed all four trials. The estimated cost was $44.18 at Arena list prices.
 - **AGH (community)** `0.1.0` scored 454/500 across five models. It scored 94/100 on [DeepSeek 1017](https://arena.frontierharness.org/review/#run-125), 85/100 on [Muse Spark Open](https://arena.frontierharness.org/review/#run-124), 92/100 on [GLM-5.3](https://arena.frontierharness.org/review/#run-126), 90/100 on [GLM-5.3-Flash](https://arena.frontierharness.org/review/#run-127) and 93/100 on [Kimi-K3](https://arena.frontierharness.org/review/#run-128). One DeepSeek 1017 trial and four Muse trials used Stockfish. The separate [DeepSeek 1214 run](https://arena.frontierharness.org/review/#run-123) scored 95/100 at the [peak list rate](https://api-docs.deepseek.com/quick_start/pricing/). Only Muse and 1214 requested maximum effort. We checked the original AGH event logs for all 600 trials. We omitted seven incomplete token records.
 - **Arcus (community)** `0.40.0` passed 455 of 498 graded trials across five models. Two trials had no grade. The harness used `FH_RULES=arena` to block solution searches and game engines. [#90](https://github.com/frontier-harness-eval/arena/pull/90) to [#94](https://github.com/frontier-harness-eval/arena/pull/94)
 
@@ -96,7 +97,7 @@ To submit by pull request, copy the template to `submissions/<harness>-<version>
 
 - **Dataset.** Lite v1.0.0 selects 25 tasks from the full benchmark. The published results use the corresponding trials from the v1.1 run. [Harbor dataset](https://hub.harborframework.com/datasets/frontier-harness-eval/frontier-harness-eval-lite)
 - **Models.** The original run used maximum effort on GLM-5.3, GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017, Muse Spark Open and Kimi-K3. The All models board pools these five. SWE-2.1 and DeepSeek-V4.1-Flash-1214 have separate pages. Their scores do not affect the pooled results.
-- **Trials.** The original 22 configurations each made four attempts per task and model. This gives 11,000 trials across 25 tasks and five models. Submissions add 6,325 trials. Ten community harnesses cover all five pooled models. The others appear on individual model pages.
+- **Trials.** The original 22 configurations each made four attempts per task and model. This gives 11,000 trials across 25 tasks and five models. Submissions add 6,425 trials. Ten community harnesses cover all five pooled models. The others appear on individual model pages.
 - **Pass rate.** The [pass rate chart](https://arena.frontierharness.org/#quality) shows adjusted passes divided by scored attempts. For example, 24/25 and 96/100 both give 96.0%. We exclude infrastructure errors without grades. A retry can replace an ungraded attempt. When an attempt already has a grade, keep the first grade and its usage and duration, including for agent timeouts.
 - **Model versions.** Use a fixed model ID when a provider changes an alias. Include the provider and run dates. If the version is unclear, supply a job record that identifies it. A trial scores zero if a second model performs part of the task.
 - **Model extraction.** In [#82](https://github.com/frontier-harness-eval/arena/issues/82) and [#83](https://github.com/frontier-harness-eval/arena/pull/83), the agents inspected local weights during development. We kept the grades because the available code shows recovery through queries. We found no evidence that the scripts copied the weights into the answer.

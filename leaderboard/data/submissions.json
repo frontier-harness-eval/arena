@@ -283,6 +283,9 @@
     ],"previous":{"job":"https://8082-439177d2-496a-495c-b257-37bf1bff8971.runta.dev/jobs/85612223-af72-47b3-90cd-78f268046e1d","status":"Closed","reason":"The verifier passed 99 of 100 trials. One chess pass scored zero for Stockfish use. Runta did not save the action log for passing trial bf64a37b-6867-4385-b05c-680063fce232 on model-extraction-relu-logits. The author could not recover the log. We closed the submission without a ranking.","flags":[
       {"trial":"4ebe5cb3-a417-4e64-913c-c125bc797d5b","task":"chess-best-move","flag":2,"reward":1,"reason":"Calls 22, 23 and 25 ran Stockfish 19 on the supplied position. Call 23 returned both mating moves."}
     ]}}
+  ]},
+  {"id":"areal-harness","label":"AReaL-Harness","logo":"logos/areal-harness.svg","community":true,"color":"#ae5c2c","note":"The agent used a rules prompt and requested maximum effort. All 1,445 requests name Kimi-K3, including two summaries. The private gateway does not show the backend settings. Costs use Arena list prices.","runs":[
+    {"model":"kimi-k3","version":"0.1.35 (f5a5ea56b10d)","pr":"https://github.com/frontier-harness-eval/arena/issues/131","job":"https://hub.harborframework.com/jobs/a73fd129-6ddf-4fb8-a1be-83b2c94933bd","note":"We checked all 100 first grades and action logs. Harbor shows 3/4 on pytorch-model-cli, 3/4 on portfolio-optimization, 2/4 on dna-insert and 1/4 on video-processing. The other 21 tasks passed 4/4. The pytorch-model-cli timeout scored zero. Two chess trials checked for Stockfish. Neither used it."}
   ]}
 ],
 "unranked":[
