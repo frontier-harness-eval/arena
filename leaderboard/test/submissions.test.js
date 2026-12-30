@@ -138,7 +138,7 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
   assert.deepEqual(counts(prior, "dwoagent"), [92, 100]);
   assert.ok(!entries(latest).some((h) => h.id === "dwoagent"));
   assert.deepEqual(counts(prior, "flywork"), [92, 100]);
-  assert.deepEqual(counts("all", "flywork"), [417, 500]);
+  assert.deepEqual(counts("all", "flywork"), [421, 500]);
   assert.deepEqual(counts(prior, "wrkl"), [94, 100]);
   assert.ok(!entries(latest).some((h) => h.id === "wrkl"));
   assert.deepEqual(counts(latest, "agh"), [95, 100]);
@@ -686,12 +686,58 @@ test("Workloom and Flywork use the first 1017 grades, durations and complete usa
   assert.match(reviewHTML(all, manifest, "../"), /id="run-84"/);
 });
 
+test("Flywork Kimi replaces #76, keeps the timeout pass and recovers the Caffe usage", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const { run, h, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/147"));
+  assert.deepEqual([h.id, run.model, run.version], ["flywork", "kimi-k3", "0.4.36-timeout.1"]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [94, 94, 100, 99, 0]);
+  const { job, trials } = read(run.snapshot);
+  const digests = JSON.parse(readFileSync(new URL("../scripts/lite-digests.json", import.meta.url)));
+  assert.equal(job.id, "a6857a3f-6ca4-4cc3-a14b-d489f70f01e8");
+  assert.equal(job.config.agents[0].kwargs.reasoning_effort, "max");
+  const replaced = trials.flatMap((t) => t.replaced);
+  assert.equal(replaced.length, 6);
+  assert.equal(trials.filter((t) => t.replaced.length).length, 4);
+  assert.ok(replaced.every((t) => t.reward === null && t.error_type === "RuntimeError"));
+  assert.equal(new Set([...trials, ...replaced].map((t) => t.id)).size, 106);
+  for (const t of trials) {
+    assert.equal(firstGraded(t), t);
+    assert.equal(t.task_digest, digests[t.task_name.split("/").pop()]);
+    assert.equal(t.model_name, run.model);
+    assert.equal(t.agent_version, run.version);
+  }
+  const caffe = trials.find((t) => t.id === "2d49cc3d-df0b-40ba-995e-fca2764067fe");
+  assert.deepEqual([caffe.reward, caffe.error_type, caffe.input_tokens, caffe.cache_tokens, caffe.output_tokens],
+    [1, "HarnessExecutionError", 1544576, 1426432, 32699]);
+  const timeout = trials.find((t) => t.error_type === "AgentTimeoutError");
+  assert.deepEqual(run.incompleteUsage, ["373b8d1f-5b67-4faf-8741-d9c2ab21b152"]);
+  assert.deepEqual([timeout.id, timeout.reward, timeout.input_tokens, timeout.cache_tokens, timeout.output_tokens],
+    [run.incompleteUsage[0], 1, null, null, null]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === run.model);
+  const missing = rows.filter((t) => t[at.cost_usd] === null);
+  assert.deepEqual(missing.map((t) => [data.tasks[t[at.task]], t[at.attempt], t[at.outcome], t[at.run_seconds]]),
+    [["model-extraction-relu-logits", 2, PASS, 1107]]);
+  const sum = (field) => rows.reduce((s, t) => s + t[at[field]], 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), trials.reduce((s, t) => s + t.output_tokens, 0),
+    sum("run_seconds"), sum("cost_usd").toFixed(4)], [27554392, 24951808, 1239491, 50080, "33.8858"]);
+  const prior = unranked.find((r) => r.sources.some((link) => link.endsWith("/76")));
+  assert.equal(prior.status, "Superseded");
+  assert.match(prior.reason, /#147/);
+  assert.equal(prior.flags.length, 3);
+  const html = reviewHTML(all, manifest, "../");
+  for (const flag of prior.flags) {
+    assert.equal(flag.flag, 2);
+    assert.ok(html.includes(flag.trial));
+  }
+});
+
 test("December 30 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
   assert.deepEqual(current, {
-    76: [90, 100], 78: [83, 100], 79: [90, 99], 80: [83, 100], 81: [91, 100],
+    78: [83, 100], 79: [90, 99], 80: [83, 100], 81: [91, 100],
     82: [92, 100], 83: [91, 100],
     85: [82, 100],
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
@@ -700,11 +746,11 @@ test("December 30 scores include only the current submission for each model", ()
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
-    140: [90, 100], 141: [88, 100], 143: [94, 100], 145: [92, 100], 146: [92, 100],
+    140: [90, 100], 141: [88, 100], 143: [94, 100], 145: [92, 100], 146: [92, 100], 147: [94, 100],
   });
   for (const [status, ids] of Object.entries({
     Pending: [144],
-    Superseded: [33, 40, 54, 56, 73, 84, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
+    Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -714,11 +760,11 @@ test("December 30 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #146 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #147 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 146;
+  const last = 147;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
