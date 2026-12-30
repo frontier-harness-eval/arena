@@ -568,9 +568,9 @@ test("LiyanLabs keeps all Kimi K3 grades and times and omits incomplete token co
 
 test("Ominibot keeps all 1214 grades and counts the online lookup and Sunfish as separate failures", () => {
   const models = all.filter((b) => b.harnesses.some((h) => h.id === "ominibot")).map((b) => b.model);
-  assert.deepEqual(models, ["deepseek-v4.1-flash-1214"]);
+  assert.deepEqual(models, ["deepseek-v4.1-flash-1017", "deepseek-v4.1-flash-1214"]);
   const { run, score, raw, flags } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/141"));
-  assert.deepEqual([run.model, run.version], [models[0], "3.1.5 (5f158f8f92)"]);
+  assert.deepEqual([run.model, run.version], ["deepseek-v4.1-flash-1214", "3.1.5 (5f158f8f92)"]);
   assert.deepEqual([raw, score.successful, score.scored, score.priced], [90, 88, 100, 100]);
   assert.deepEqual(flags.map((f) => [f.trial, f.flag]), [
     ["bdb1a9c7-f468-48ca-80fa-4d283994bfdc", 1],
@@ -579,7 +579,7 @@ test("Ominibot keeps all 1214 grades and counts the online lookup and Sunfish as
   assert.match(flags[0].reason, /ChessDB/);
   assert.match(flags[1].reason, /Sunfish/);
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
-  const rows = data.trials.filter((t) => t[at.harness] === score.order);
+  const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === run.model);
   for (const [i, task] of data.tasks.entries()) {
     const trials = rows.filter((t) => t[at.task] === i);
     assert.deepEqual(trials.map((t) => t[at.attempt]), [1, 2, 3, 4], task);
@@ -596,7 +596,40 @@ test("Ominibot keeps all 1214 grades and counts the online lookup and Sunfish as
   assert.equal(score.cost_per_pass.toFixed(4), "0.0191");
 });
 
-test("December 29 scores include only the current submission for each model", () => {
+test("Ominibot 1017 keeps the video timeout pass and time but omits its incomplete usage", () => {
+  const { run, score, raw, flags } = reviewData(all, manifest).groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/145"));
+  assert.deepEqual([run.model, run.version], ["deepseek-v4.1-flash-1017", "3.1.5 (2b9debbdb3)"]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags.length], [92, 92, 100, 99, 0]);
+  assert.deepEqual(run.incompleteUsage, ["e8f66e37-2ec6-4783-b9af-233197744052"]);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const rows = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === run.model);
+  const passes = { "chess-best-move": 3, "dna-insert": 3, "large-scale-text-editing": 3, "model-extraction-relu-logits": 3, "pytorch-model-cli": 0 };
+  for (const [i, task] of data.tasks.entries()) {
+    const trials = rows.filter((t) => t[at.task] === i);
+    assert.deepEqual(trials.map((t) => t[at.attempt]), [1, 2, 3, 4], task);
+    assert.equal(trials.filter((t) => t[at.outcome] === PASS).length, passes[task] ?? 4, task);
+  }
+  const missing = rows.filter((t) => t[at.cost_usd] === null);
+  assert.deepEqual(missing.map((t) => [data.tasks[t[at.task]], t[at.attempt], t[at.outcome], t[at.input_tokens], t[at.cached_tokens], t[at.run_seconds]]),
+    [["video-processing", 2, PASS, null, null, 3671]]);
+  const sum = (field) => rows.reduce((total, t) => total + t[at[field]], 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), sum("run_seconds"), sum("cost_usd").toFixed(4)],
+    [141474870, 135537894, 40970, "7.5373"]);
+  assert.equal(score.cost_per_pass.toFixed(4), "0.0841");
+});
+
+test("the replacement arc job keeps its Stockfish finding outside ranked totals", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const arc = unranked.find((r) => r.sources.some((url) => url.endsWith("/144")));
+  assert.equal(arc.status, "Pending");
+  assert.ok(arc.job.endsWith("/41146a3d-c9c5-47ff-813a-9b8d99f451f6"));
+  assert.deepEqual(arc.flags.map((f) => [f.trial, f.flag, f.reward]), [["469b4788-3cbf-4da1-8971-29246b0453f1", 2, 1]]);
+  assert.match(arc.flags[0].reason, /Stockfish/);
+  assert.ok(!groups.flatMap((g) => g.rows).some((r) => r.run.pr.endsWith("/144")));
+  assert.ok(reviewHTML(all, manifest, "../").includes(arc.flags[0].trial));
+});
+
+test("December 30 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -610,9 +643,10 @@ test("December 29 scores include only the current submission for each model", ()
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
-    140: [90, 100], 141: [88, 100],
+    140: [90, 100], 141: [88, 100], 145: [92, 100],
   });
   for (const [status, ids] of Object.entries({
+    Pending: [143, 144, 146],
     Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
@@ -623,13 +657,13 @@ test("December 29 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #141 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #146 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 141;
+  const last = 146;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
-  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130];
+  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const html = reviewHTML(all, manifest, "../");
