@@ -137,8 +137,10 @@ test("the two DeepSeek releases stay separate and use the reviewed jobs", () => 
   assert.deepEqual(counts("all", "tunc-cli"), [469, 500]);
   assert.deepEqual(counts(prior, "dwoagent"), [92, 100]);
   assert.ok(!entries(latest).some((h) => h.id === "dwoagent"));
-  assert.deepEqual(counts(prior, "flywork"), [90, 100]);
-  assert.deepEqual(counts("all", "flywork"), [415, 500]);
+  assert.deepEqual(counts(prior, "flywork"), [92, 100]);
+  assert.deepEqual(counts("all", "flywork"), [417, 500]);
+  assert.deepEqual(counts(prior, "wrkl"), [94, 100]);
+  assert.ok(!entries(latest).some((h) => h.id === "wrkl"));
   assert.deepEqual(counts(latest, "agh"), [95, 100]);
   assert.deepEqual(counts(prior, "agh"), [94, 100]);
   assert.deepEqual(counts("all", "agh"), [454, 500]);
@@ -629,6 +631,61 @@ test("the replacement arc job keeps its Stockfish finding outside ranked totals"
   assert.ok(reviewHTML(all, manifest, "../").includes(arc.flags[0].trial));
 });
 
+test("Workloom and Flywork use the first 1017 grades, durations and complete usage for each attempt", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const rows = groups.flatMap((g) => g.rows);
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const model = "deepseek-v4.1-flash-1017";
+  for (const [n, id, version, passes, priced, totals, cost] of [
+    [143, "wrkl", "0.6.0 (7744266)", 94, 93, [130553899, 104437760, 4614892, 56682, "14.1042"], "0.1591"],
+    [146, "flywork", "0.4.36-timeout.1", 92, 94, [97034913, 95042304, 2362303, 63988, "4.0981"], "0.0556"],
+  ]) {
+    const { h, run, flags, score } = rows.find((r) => r.run.pr.endsWith("/" + n));
+    assert.deepEqual([h.id, run.model, run.version, flags.length], [id, model, version, 0]);
+    assert.deepEqual([score.successful, score.scored, score.priced, score.cost_per_pass.toFixed(4)], [passes, 100, priced, cost]);
+    const { source, job, trials } = read(run.snapshot);
+    assert.equal(source, run.job);
+    assert.ok(source.endsWith("/" + job.id));
+    assert.equal(attemptCount(job.config), 4);
+    const selected = trials.map(firstGraded);
+    assert.equal(new Set(selected.map((t) => t.id)).size, 100);
+    assert.deepEqual(selected.filter((t) => t.input_tokens == null).map((t) => t.id).sort(), [...run.incompleteUsage].sort());
+    const ranked = data.trials.filter((t) => t[at.harness] === score.order && data.models[t[at.model]].id === model);
+    assert.equal(ranked.length, 100);
+    for (const [i, task] of data.tasks.entries()) {
+      const attempts = selected.filter((t) => t.task_name.endsWith("/" + task)).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+      assert.equal(attempts.length, 4, task);
+      attempts.forEach((t, k) => {
+        const row = ranked.find((r) => r[at.task] === i && r[at.attempt] === k + 1);
+        assert.equal(t.model_name, n === 146 ? "dashscope/" + model : model);
+        assert.equal(row[at.outcome] === PASS, t.reward === 1, t.id);
+        assert.equal(row[at.run_seconds], Math.round((Date.parse(t.finished_at) - Date.parse(t.started_at)) / 1000), t.id);
+        assert.deepEqual([row[at.input_tokens], row[at.cached_tokens]], [t.input_tokens, t.cache_tokens]);
+        assert.equal(row[at.cost_usd] === null, t.input_tokens === null);
+      });
+    }
+    const sum = (field) => ranked.reduce((s, t) => s + t[at[field]], 0);
+    assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), selected.reduce((s, t) => s + t.output_tokens, 0),
+      sum("run_seconds"), sum("cost_usd").toFixed(4)], totals);
+    if (n === 143) {
+      assert.ok(trials.every((t) => t.agent_name === "wrkl-exec" && t.agent_version === "2.0.0" && !t.replaced.length));
+      assert.equal(new Set(trials.map((t) => t.task_checksum)).size, 25);
+    } else {
+      assert.ok(trials.every((t) => t.agent_version === version && t.model_provider === "dashscope"));
+      assert.equal(trials.filter((t) => t.reward === 1).length, 94);
+      assert.deepEqual(trials.filter((t) => t.replaced.length).map(firstGraded).map((t) => [t.id, t.reward]), [
+        ["f2a95fe6-2ede-48c0-983d-c2b4b2c7a2bf", 0],
+        ["795be8bc-1df7-4b25-ab16-fe8757f61dff", 1],
+        ["00ceed66-c5b0-4040-a746-37e3e121d0e5", 0],
+      ]);
+    }
+  }
+  const prior = unranked.find((r) => r.sources.some((url) => url.endsWith("/84")));
+  assert.equal(prior.status, "Superseded");
+  assert.match(prior.reason, /#146/);
+  assert.match(reviewHTML(all, manifest, "../"), /id="run-84"/);
+});
+
 test("December 30 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -636,18 +693,18 @@ test("December 30 scores include only the current submission for each model", ()
   assert.deepEqual(current, {
     76: [90, 100], 78: [83, 100], 79: [90, 99], 80: [83, 100], 81: [91, 100],
     82: [92, 100], 83: [91, 100],
-    84: [90, 100], 85: [82, 100],
+    85: [82, 100],
     90: [92, 100], 91: [93, 99], 92: [84, 100], 93: [97, 99], 94: [89, 100],
     95: [89, 100], 97: [91, 100], 99: [96, 100], 100: [89, 100], 102: [98, 100],
     104: [83, 100], 106: [93, 99], 107: [95, 99], 108: [93, 100], 110: [83, 100], 111: [88, 100], 114: [92, 100],
     112: [98, 100], 115: [22, 25], 119: [24, 25], 120: [91, 100],
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
-    140: [90, 100], 141: [88, 100], 145: [92, 100],
+    140: [90, 100], 141: [88, 100], 143: [94, 100], 145: [92, 100], 146: [92, 100],
   });
   for (const [status, ids] of Object.entries({
-    Pending: [143, 144, 146],
-    Superseded: [33, 40, 54, 56, 73, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
+    Pending: [144],
+    Superseded: [33, 40, 54, 56, 73, 84, 86, 87, 88, 89, 96, 98, 103, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }

@@ -11,8 +11,8 @@
    - run_seconds: trial start to finish, as the v1.1 run records it;
    - flag: the run's `flags` entry for the trial (Harbor trial id), else 0. Each entry records a reviewer's finding
      with its reason, so every trial-level override is listed in data/submissions.json.
-   A run linked to a Runta public dashboard instead of Harbor Hub names a `snapshot` of that job, saved by
-   scripts/snapshot-runta.mjs, since the dashboard link stops working when the submitter's runtime does.
+   A run may name a reviewed `snapshot` if its dashboard can expire (Runta) or the public outcomes omit
+   the model and usage (Workloom). The snapshot retains the public source URL for verification.
    A model outside the v1.1 run is listed in data/submissions.json's `models`, with its price there too. It is added
    after the v1.1 models (marked submitted), with its own board but left out of All models (pooled: false). It may
    record fewer `attempts` than the run's, which its jobs must match. A run on a v1.1 model may record its own
@@ -79,7 +79,7 @@ async function harborJob(url) {
   if (!config) throw new Error(`${base}/configuration: no job config`);
   return { job: { config }, trials };
 }
-/* A Runta job saved by scripts/snapshot-runta.mjs, checked against the link the submission gave. */
+/* Verify the saved job link before applying the first-grade rule. */
 function snapshotJob(run) {
   const saved = JSON.parse(readFileSync(path.join(ROOT, "data", run.snapshot), "utf8"));
   if (saved.source !== run.job) throw new Error(`${run.snapshot} was saved from ${saved.source}, not ${run.job}`);

@@ -84,10 +84,13 @@ test("each submitted harness holds one trial per task and attempt for each of it
     assert.equal(harnessLabel(h), s.community ? `${s.label} (community)` : s.label);
     assert.deepEqual(h.submissions, runs.map(({ model, pr, job }) => ({ model, pr, job })));
     for (const run of s.runs) {
-      if (!run.snapshot) { assert.match(run.job, /^https:\/\/hub\.harborframework\.com\/jobs\/[0-9a-f-]{36}$/); continue; }
-      assert.match(run.job, /^https:\/\/[0-9a-z-]+\.runta\.dev\/jobs\/[0-9a-f-]{36}$/, "a snapshot stands in for a Runta public dashboard link");
+      const harbor = /^https:\/\/hub\.harborframework\.com\/jobs\/[0-9a-f-]{36}$/.test(run.job);
+      if (!run.snapshot) { assert.ok(harbor, run.job); continue; }
+      if (!harbor) assert.match(run.job, /^https:\/\/[0-9a-z-]+\.runta\.dev\/jobs\/[0-9a-f-]{36}$/);
       const saved = JSON.parse(read(`data/${run.snapshot}`));
       assert.equal(saved.source, run.job);
+      assert.equal(saved.job.id, run.job.split("/").at(-1));
+      assert.ok(run.snapshot.startsWith(harbor ? "submissions/harbor-" : "submissions/runta-"));
       assert.equal(saved.trials.length, 25 * runAttempts(run));
     }
     const mine = data.trials.filter((r) => r[at.harness] === hi);
