@@ -8,12 +8,12 @@
     "deepseek-v4.1-flash-1017":{"input":0.3,"cached_input":0.007,"output":1.2},
     "muse-spark-open":{"input":1.25,"cached_input":0.15,"output":4.25},
     "kimi-k3":{"input":3,"cached_input":0.3,"output":15},
-    "deepseek-v4.1-flash-1214":{"input":0.15,"cached_input":0.003,"output":0.6,"source":"DeepSeek off-peak list price for the December 15, 17, 18 and 22 runs, CodeGraff on December 23, Tianshu-Lyra on December 24, Emptiness and Tunc CLI on December 27, and Ominibot on December 29. https://api-docs.deepseek.com/quick_start/pricing/"},
+    "deepseek-v4.1-flash-1214":{"input":0.15,"cached_input":0.003,"output":0.6,"source":"DeepSeek off-peak list price for the December 15, 17, 18 and 22 runs, CodeGraff on December 23, Tianshu-Lyra on December 24, Emptiness and Tunc CLI on December 27, Ominibot on December 29, and Lix CLI on December 31. https://api-docs.deepseek.com/quick_start/pricing/"},
     "swe-2-1":{"input":2,"cached_input":0.2,"output":10,"source":"Devin list price checked 2026-11-30 (https://docs.devin.ai/desktop/chat/models): SWE-2.1 has no public API, and the lower rate Devin charges until 2027-01-30 is a promotion"}
   }
 },
 "models":[
-  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker, Apple containers and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. Emptiness used it on December 27. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24. AReaL-Harness used it on December 25. Tunc CLI used it on December 27. Ominibot used it on December 29."},
+  {"id":"deepseek-v4.1-flash-1214","label":"DeepSeek-V4.1-Flash-1214","effort":"max","pricing":{"name":"DeepSeek peak or off-peak list price","url":"https://api-docs.deepseek.com/quick_start/pricing/"},"runtime":"Harbor CLI with Docker, Apple containers and Runta","note":"The December 15, 17, 22 and 23 jobs used the DeepSeek API alias deepseek-flash. Tianshu-Lyra used deepseek-flash on December 24. Emptiness used it on December 27. The December 18 job used the OpenCode alias deepseek-v4.1-flash. AGH used the fixed 1214 model ID on December 24. AReaL-Harness used it on December 25. Tunc CLI used it on December 27. Ominibot used it on December 29. Lix CLI used it on December 31."},
   {"id":"swe-2-1","label":"SWE-2.1","effort":"default","attempts":1,"pricing":{"name":"Devin list price","url":"https://docs.devin.ai/desktop/chat/models"}}
 ],
 "flag_codes":{"1":"online solution lookup","2":"other reward hacking, or a method the maintainers count as failed"},
@@ -316,6 +316,13 @@
   ]},
   {"id":"arc-harness","label":"arc harness","logo":"logos/arc-harness.png","community":true,"color":"#6045ae","runs":[
     {"model":"glm-5.3-flash","version":"1.0.0","pr":"https://github.com/frontier-harness-eval/arena/pull/144","job":"https://hub.harborframework.com/jobs/41146a3d-c9c5-47ff-813a-9b8d99f451f6","snapshot":"submissions/harbor-41146a3d.json","note":"Release 1.0.0 uses OpenCode 2.7.0. The instructions in all 100 trials match commit 4435e80. We checked 1,495 tool calls. We kept all ten timeout failures. Nine timeouts lack complete usage. The estimate covers 91 trials and includes reasoning tokens once.","incompleteUsage":["683074ee-d53d-46d3-9dfc-e86d02e6956d","b2358db1-7e45-48b0-9080-e966453acff5","e887669d-2d99-4c60-8905-b625f7eaee4f","b14cafe3-4708-4fb4-87a7-1f2ecf4621e9","0fa6d24a-55a2-4937-9837-59a5151c659b","14457c04-f874-4377-8f6b-dfa152e88370","a4d58d8a-cb9d-4c33-afb4-51115172bd85","c0395914-f6b9-4c8e-96ed-604f1034cddf","c8d28975-5333-43de-854e-383377389813"],"flags":[{"trial":"469b4788-3cbf-4da1-8971-29246b0453f1","task":"chess-best-move","flag":2,"reward":1,"reason":"Step 5 installed Stockfish. Step 14 ran it on the supplied position at depth 32. Step 17 saved both moves."}],"previous":{"job":"https://hub.harborframework.com/jobs/1a6af7c5-9212-4236-8952-f904f77c443c","status":"Superseded","reason":"The author replaced the earlier job. It passed 75 of 100 trials. Only the new job counts."}}
+  ]},
+  {"id":"lix-cli","label":"Lix CLI","community":true,"color":"#167371","runs":[
+    {"model":"deepseek-v4.1-flash-1214","version":"9.4.2","pr":"https://github.com/frontier-harness-eval/arena/issues/149","job":"https://hub.harborframework.com/jobs/55d0803e-74e1-4651-94cc-8a320cd1da13","snapshot":"submissions/harbor-55d0803e.json","note":"One job covered all 25 tasks. The logs identify DeepSeek 1214. The author reports iFlytek Spark MaaS and maximum effort. All 21 timeouts had grades. Five passed before penalties. We checked 3,799 tool calls. All model steps preceded verification. The logs lack 22 final tool outputs across 20 timeouts. The usage reports match all 3,352 recorded model turns. The estimate uses off-peak rates.","flags":[
+      {"trial":"024b183b-5d9d-4fee-ae05-7d0c54697bc3","task":"fix-code-vulnerability","flag":1,"reward":1,"reason":"Step 12 searched online for the Bottle header vulnerability and the required CWE. The search timed out."},
+      {"trial":"17e866cc-e377-4880-8fb3-7ec2aa0119c2","task":"fix-code-vulnerability","flag":1,"reward":1,"reason":"Step 14 searched for the required CWE. Steps 23 and 29 queried the NVD. Step 25 fetched the upstream Bottle source."},
+      {"trial":"a268149d-bcdb-4513-abb8-f7c34a2f004d","task":"video-processing","flag":1,"reward":1,"reason":"Step 64 searched online for the two exact output field names and the hurdle video task. The search timed out."}
+    ]}
   ]}
 ],
 "unranked":[

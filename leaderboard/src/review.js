@@ -45,7 +45,7 @@ function runHTML({ h, run, score, raw, flags }, root) {
     <tr class="run-details" id="${id}" hidden><td colspan="7">
       <p class="review-mobile">${raw}/${score.scored} verifier passes · ${usd(score.cost_per_pass)} per pass · ${source(run.pr)}</p>
       <p>${source(run.job, "Public job")}${run.snapshot ? " · " + source(root + "data/" + run.snapshot, "Saved snapshot") : ""} · ${int(score.priced)} of ${int(score.scored)} attempts priced</p>
-      ${h.id === "nomos" && !score.priced ? "<p>The public results lack separate counts for reasoning tokens. We cannot calculate the cost.</p>" : ""}
+      ${h.id === "nomos" && !score.priced ? "<p>The job summaries lack separate counts for reasoning tokens. Some model calls also lack token counts in the logs. The cost review is open.</p>" : ""}
       ${h.note ? `<p>${esc(h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
