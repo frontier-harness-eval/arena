@@ -10,7 +10,8 @@
 ## Notes
 
 ### Run Configuration
-- **Repository:** [sabarisv15/arcnave](https://github.com/sabarisv15/arcnave) (evaluated at commit `4435e80`)
+- **Repository:** [sabarisv15/arcnave](https://github.com/sabarisv15/arcnave) (tagged [`v1.0.0`](https://github.com/sabarisv15/arcnave/releases/tag/v1.0.0) at evaluated commit `4435e80`)
+- **Version Mapping:** `1.0.0` is the `arc harness` release version (custom `AGENTS.md`, policy config, and 14 bundled skills in `sabarisv15/arcnave` at `v1.0.0` / `4435e80`). The Harbor job logs report `2.7.0` because `arc harness 1.0.0` runs on top of the MIT-licensed OpenCode `2.7.0` runtime binary, whose CLI version Harbor logs automatically.
 - **Dataset:** `frontier-harness-eval/frontier-harness-eval-lite@v1.0.0` (25 tasks × 4 attempts = 100 trials in a single Harbor job, unmodified task time limits)
 - **Runner:** Harbor CLI `0.32.0` (`-e docker`, `n_samples=4`, `n_concurrent_trials=4`, `--timeout-multiplier 1.0`)
 - **Provider & Model:** `adaption/glm-5.3-flash#think` (effort `max`, `131,072` max output tokens, `1,048,576` context window)
