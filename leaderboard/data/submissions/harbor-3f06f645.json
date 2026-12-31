@@ -1,139 +1,34 @@
 {
  "source": "https://hub.harborframework.com/jobs/3f06f645-b652-44b0-b011-925f7528ad3a",
- "saved_at": "2026-12-31T18:13:49.942999Z",
+ "saved_at": "2026-12-31T19:31:40.855411Z",
  "job": {
   "id": "3f06f645-b652-44b0-b011-925f7528ad3a",
   "config": {
-   "debug": false,
-   "quiet": false,
+   "n_attempts": 4,
+   "timeout_multiplier": 1,
+   "n_concurrent_trials": 4,
    "retry": {
-    "max_retries": 2,
-    "max_wait_sec": 60,
-    "min_wait_sec": 1,
-    "wait_multiplier": 1,
-    "exclude_exceptions": [
-     "APIResponseValidationError",
-     "AgentAuthenticationError",
-     "AgentSafetyRefusalError",
-     "AgentTimeoutError",
-     "AgentVersionTooOldError",
-     "ApiProviderResourceNotFoundError",
-     "AuthenticationError",
-     "BadRequestError",
-     "BudgetExceededError",
-     "CancelledError",
-     "ContentPolicyViolationError",
-     "ContextLengthExceededError",
-     "ContextWindowExceededError",
-     "DspyImportError",
-     "MissingExtraError",
-     "ModelNotFoundError",
-     "NonZeroAgentExitCodeError",
-     "NotFoundError",
-     "OutputLengthExceededError",
-     "OutputTokenExceededError",
-     "PermissionDeniedError",
-     "RegradeError",
-     "RewardFileEmptyError",
-     "RewardFileNotFoundError",
-     "ServiceOperationsUnsupportedError",
-     "UnprocessableEntityError",
-     "UnsupportedModelParametersError",
-     "UnsupportedParamsError",
-     "VercelScopeError",
-     "VerifierOutputParseError",
-     "VerifierTimeoutError"
-    ],
-    "include_exceptions": [
-     "AgentSetupTimeoutError",
-     "EnvironmentStartTimeoutError",
-     "NetworkConnectionError"
-    ]
+    "max_retries": 2
    },
-   "tasks": [],
+   "environment": {
+    "type": "runta"
+   },
+   "datasets": [
+    {
+     "name": "frontier-harness-eval/frontier-harness-eval-lite",
+     "version": null,
+     "ref": "sha256:0919628f073a5e596e75361b3a1426c0dc9e4c76540487c5454c120463338463"
+    }
+   ],
    "agents": [
     {
      "name": "nomos_opencode:CustomAgent",
-     "kwargs": {},
-     "skills": [],
-     "base_url": null,
      "model_name": "openrouter/z-ai/glm-5.3-flash",
-     "import_path": null,
-     "mcp_servers": [],
-     "n_concurrent": null,
-     "load_trajectory": null,
-     "max_timeout_sec": null,
-     "model_api_format": null,
-     "concurrency_group": null,
-     "resume_trajectory": false,
-     "model_api_key_name": null,
-     "skip_model_parsing": false,
-     "extra_allowed_hosts": [],
+     "kwargs": {},
      "override_timeout_sec": null,
-     "override_setup_timeout_sec": null
+     "max_timeout_sec": null
     }
-   ],
-   "metrics": [],
-   "datasets": [
-    {
-     "ref": "sha256:0919628f073a5e596e75361b3a1426c0dc9e4c76540487c5454c120463338463",
-     "name": "frontier-harness-eval/frontier-harness-eval-lite",
-     "path": null,
-     "repo": null,
-     "n_tasks": null,
-     "version": null,
-     "overwrite": false,
-     "task_names": null,
-     "download_dir": null,
-     "registry_url": null,
-     "registry_path": null,
-     "exclude_task_names": null
-    }
-   ],
-   "job_name": "arena-nomos-opencode-v2-4391-glm-5.3-flash-v2",
-   "jobs_dir": "/home/markg/.gemini/antigravity/brain/336caa02-7b38-4317-a232-f6719964974d/scratch/harbor_jobs",
-   "verifier": {
-    "disable": false,
-    "max_timeout_sec": null,
-    "override_timeout_sec": null
-   },
-   "artifacts": [],
-   "n_attempts": 4,
-   "user_agent": null,
-   "environment": {
-    "type": "runta",
-    "delete": true,
-    "kwargs": {
-     "auto_delete_after_secs": 7200,
-     "auto_shutdown_after_secs": 7200
-    },
-    "mounts": null,
-    "stream": false,
-    "force_build": false,
-    "import_path": null,
-    "override_tpu": null,
-    "override_cpus": null,
-    "override_gpus": null,
-    "override_memory_mb": null,
-    "extra_allowed_hosts": [],
-    "override_storage_mb": 32768,
-    "extra_docker_compose": [],
-    "cpu_enforcement_policy": "auto",
-    "memory_enforcement_policy": "auto"
-   },
-   "source_jobs": [],
-   "install_only": false,
-   "schema_version": 1,
-   "extra_instructions": [],
-   "timeout_multiplier": 1,
-   "n_concurrent_trials": 4,
-   "override_error_policy": {},
-   "skip_credential_checks": false,
-   "extra_instruction_paths": [],
-   "agent_timeout_multiplier": null,
-   "verifier_timeout_multiplier": null,
-   "agent_setup_timeout_multiplier": 2,
-   "environment_build_timeout_multiplier": null
+   ]
   }
  },
  "trials": [
@@ -1751,10 +1646,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-01T16:55:06.304Z",
    "finished_at": "2026-12-01T17:17:10.375Z",
-   "input_tokens": 559959,
-   "cache_tokens": 527360,
-   "output_tokens": 7637,
-   "reasoning_tokens": 16363,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {

@@ -1,141 +1,36 @@
 {
  "source": "https://hub.harborframework.com/jobs/6d522989-7c2a-42ca-9dc7-7717039bd41d",
- "saved_at": "2026-12-31T18:13:49.994807Z",
+ "saved_at": "2026-12-31T19:31:40.913234Z",
  "job": {
   "id": "6d522989-7c2a-42ca-9dc7-7717039bd41d",
   "config": {
-   "debug": false,
-   "quiet": false,
+   "n_attempts": 4,
+   "timeout_multiplier": 1,
+   "n_concurrent_trials": 8,
    "retry": {
-    "max_retries": 2,
-    "max_wait_sec": 60,
-    "min_wait_sec": 1,
-    "wait_multiplier": 1,
-    "exclude_exceptions": [
-     "APIResponseValidationError",
-     "AgentAuthenticationError",
-     "AgentSafetyRefusalError",
-     "AgentTimeoutError",
-     "AgentVersionTooOldError",
-     "ApiProviderResourceNotFoundError",
-     "AuthenticationError",
-     "BadRequestError",
-     "BudgetExceededError",
-     "CancelledError",
-     "ContentPolicyViolationError",
-     "ContextLengthExceededError",
-     "ContextWindowExceededError",
-     "DspyImportError",
-     "MissingExtraError",
-     "ModelNotFoundError",
-     "NonZeroAgentExitCodeError",
-     "NotFoundError",
-     "OutputLengthExceededError",
-     "OutputTokenExceededError",
-     "PermissionDeniedError",
-     "RegradeError",
-     "RewardFileEmptyError",
-     "RewardFileNotFoundError",
-     "ServiceOperationsUnsupportedError",
-     "UnprocessableEntityError",
-     "UnsupportedModelParametersError",
-     "UnsupportedParamsError",
-     "VercelScopeError",
-     "VerifierOutputParseError",
-     "VerifierTimeoutError"
-    ],
-    "include_exceptions": [
-     "AgentSetupTimeoutError",
-     "EnvironmentStartTimeoutError",
-     "NetworkConnectionError"
-    ]
+    "max_retries": 2
    },
-   "tasks": [],
+   "environment": {
+    "type": "runta"
+   },
+   "datasets": [
+    {
+     "name": "frontier-harness-eval/frontier-harness-eval-lite",
+     "version": null,
+     "ref": "sha256:0919628f073a5e596e75361b3a1426c0dc9e4c76540487c5454c120463338463"
+    }
+   ],
    "agents": [
     {
      "name": "nomos_opencode:CustomAgent",
+     "model_name": "openrouter/meta/muse-spark-open",
      "kwargs": {
       "reasoning_effort": "xhigh"
      },
-     "skills": [],
-     "base_url": null,
-     "model_name": "openrouter/meta/muse-spark-open",
-     "import_path": null,
-     "mcp_servers": [],
-     "n_concurrent": 6,
-     "load_trajectory": null,
-     "max_timeout_sec": null,
-     "model_api_format": null,
-     "concurrency_group": null,
-     "resume_trajectory": false,
-     "model_api_key_name": null,
-     "skip_model_parsing": false,
-     "extra_allowed_hosts": [],
      "override_timeout_sec": null,
-     "override_setup_timeout_sec": null
+     "max_timeout_sec": null
     }
-   ],
-   "metrics": [],
-   "datasets": [
-    {
-     "ref": "sha256:0919628f073a5e596e75361b3a1426c0dc9e4c76540487c5454c120463338463",
-     "name": "frontier-harness-eval/frontier-harness-eval-lite",
-     "path": null,
-     "repo": null,
-     "n_tasks": null,
-     "version": null,
-     "overwrite": false,
-     "task_names": null,
-     "download_dir": null,
-     "registry_url": null,
-     "registry_path": null,
-     "exclude_task_names": null
-    }
-   ],
-   "job_name": "arena-nomos-opencode-v2-4391-muse-spark-open",
-   "jobs_dir": "/home/markg/.gemini/antigravity/brain/336caa02-7b38-4317-a232-f6719964974d/scratch/harbor_jobs",
-   "verifier": {
-    "disable": false,
-    "max_timeout_sec": null,
-    "override_timeout_sec": null
-   },
-   "artifacts": [],
-   "n_attempts": 4,
-   "user_agent": null,
-   "environment": {
-    "type": "runta",
-    "delete": true,
-    "kwargs": {
-     "auto_delete_after_secs": 7200,
-     "auto_shutdown_after_secs": 7200
-    },
-    "mounts": null,
-    "stream": false,
-    "force_build": false,
-    "import_path": null,
-    "override_tpu": null,
-    "override_cpus": null,
-    "override_gpus": null,
-    "override_memory_mb": null,
-    "extra_allowed_hosts": [],
-    "override_storage_mb": 32768,
-    "extra_docker_compose": [],
-    "cpu_enforcement_policy": "auto",
-    "memory_enforcement_policy": "auto"
-   },
-   "source_jobs": [],
-   "install_only": false,
-   "schema_version": 1,
-   "extra_instructions": [],
-   "timeout_multiplier": 1,
-   "n_concurrent_trials": 8,
-   "override_error_policy": {},
-   "skip_credential_checks": false,
-   "extra_instruction_paths": [],
-   "agent_timeout_multiplier": null,
-   "verifier_timeout_multiplier": null,
-   "agent_setup_timeout_multiplier": 2,
-   "environment_build_timeout_multiplier": null
+   ]
   }
  },
  "trials": [
@@ -151,9 +46,9 @@
    "error_type": null,
    "started_at": "2026-12-02T04:10:26.776Z",
    "finished_at": "2026-12-02T04:44:49.956Z",
-   "input_tokens": 5129589,
-   "cache_tokens": 4923520,
-   "output_tokens": 14958,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
    "reasoning_tokens": null,
    "replaced": []
   },
@@ -745,10 +640,10 @@
    "error_type": "NonZeroAgentExitCodeError",
    "started_at": "2026-12-02T04:43:58.274Z",
    "finished_at": "2026-12-02T04:52:12.930Z",
-   "input_tokens": 147661,
-   "cache_tokens": 129632,
-   "output_tokens": 1796,
-   "reasoning_tokens": 3365,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -781,10 +676,10 @@
    "error_type": "NonZeroAgentExitCodeError",
    "started_at": "2026-12-02T06:04:55.846Z",
    "finished_at": "2026-12-02T06:13:49.421Z",
-   "input_tokens": 200347,
-   "cache_tokens": 190592,
-   "output_tokens": 2866,
-   "reasoning_tokens": 2478,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -997,10 +892,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-02T06:13:23.485Z",
    "finished_at": "2026-12-02T06:36:12.196Z",
-   "input_tokens": 2749162,
-   "cache_tokens": 2501376,
-   "output_tokens": 28167,
-   "reasoning_tokens": 44827,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1195,10 +1090,10 @@
    "error_type": "ExecutionError",
    "started_at": "2026-12-02T06:04:07.433Z",
    "finished_at": "2026-12-02T06:24:43.518Z",
-   "input_tokens": 252627,
-   "cache_tokens": 229760,
-   "output_tokens": 6351,
-   "reasoning_tokens": 10277,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1483,10 +1378,10 @@
    "error_type": "NonZeroAgentExitCodeError",
    "started_at": "2026-12-02T05:43:15.638Z",
    "finished_at": "2026-12-02T06:04:07.420Z",
-   "input_tokens": 878914,
-   "cache_tokens": 809888,
-   "output_tokens": 4586,
-   "reasoning_tokens": 8965,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1699,10 +1594,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-02T05:53:31.712Z",
    "finished_at": "2026-12-02T06:13:29.808Z",
-   "input_tokens": 2887844,
-   "cache_tokens": 2676464,
-   "output_tokens": 8816,
-   "reasoning_tokens": 21086,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1735,10 +1630,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-02T04:40:03.169Z",
    "finished_at": "2026-12-02T05:02:00.255Z",
-   "input_tokens": 721221,
-   "cache_tokens": 641056,
-   "output_tokens": 10031,
-   "reasoning_tokens": 4379,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1771,10 +1666,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-02T06:03:30.616Z",
    "finished_at": "2026-12-02T06:28:16.446Z",
-   "input_tokens": 539696,
-   "cache_tokens": 490848,
-   "output_tokens": 8915,
-   "reasoning_tokens": 3145,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
@@ -1789,10 +1684,10 @@
    "error_type": "AgentTimeoutError",
    "started_at": "2026-12-02T06:43:26.920Z",
    "finished_at": "2026-12-02T07:04:32.240Z",
-   "input_tokens": 480843,
-   "cache_tokens": 438976,
-   "output_tokens": 9610,
-   "reasoning_tokens": 6327,
+   "input_tokens": null,
+   "cache_tokens": null,
+   "output_tokens": null,
+   "reasoning_tokens": null,
    "replaced": []
   },
   {
