@@ -877,7 +877,7 @@ test("review accounts for every submission through #149 once, matching per-model
   assert.match(html, /id="source-56"/);
   assert.match(html, /id="source-46"/);
   assert.match(html, /id="source-65"/);
-  assert.match(html, /separate counts for reasoning tokens/);
+  assert.match(html, /reasoning token counts from each public Harbor Hub trajectory\.json/);
   assert.ok(!html.includes("\u2014"));
   for (const { h, run, score, flags, raw } of rows) {
     const mi = data.models.findIndex((m) => m.id === run.model);
@@ -889,4 +889,34 @@ test("review accounts for every submission through #149 once, matching per-model
     for (const flag of flags) assert.ok(html.includes(flag.trial));
   }
   for (const url of links) assert.ok(html.includes(url));
+});
+
+test("Nomos snapshots price reasoning tokens from public Harbor Hub trajectories", () => {
+  const { groups } = reviewData(all, manifest);
+  const rows = groups.flatMap((g) => g.rows).filter((r) => r.h.id === "nomos");
+  assert.equal(rows.length, 5);
+  const expected = {
+    "glm-5.3": [93, 99, "0.4377"],
+    "glm-5.3-flash": [97, 100, "0.0556"],
+    "deepseek-v4.1-flash-1017": [99, 100, "0.0457"],
+    "muse-spark-open": [90, 100, "0.3919"],
+    "kimi-k3": [98, 100, "0.3277"],
+  };
+  for (const { run, score } of rows) {
+    const { source, job, trials } = read(run.snapshot);
+    assert.equal(source, run.job);
+    assert.ok(!JSON.stringify(job).includes("/home/"), run.model);
+    assert.equal(trials.length, 100);
+    assert.deepEqual(
+      trials.filter((t) => t.reward != null && t.input_tokens == null).map((t) => t.id).sort(),
+      [...(run.incompleteUsage || [])].sort(),
+      run.model
+    );
+    assert.deepEqual([score.priced, score.scored, score.cost_per_pass.toFixed(4)], expected[run.model], run.model);
+  }
+  const pooled = all.find((b) => b.all).harnesses.find((h) => h.id === "nomos");
+  assert.deepEqual(
+    [pooled.priced, pooled.scored, pooled.cost_per_task.toFixed(4), pooled.cost_per_pass.toFixed(4)],
+    [477, 499, "0.2063", "0.2405"]
+  );
 });
