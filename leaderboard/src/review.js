@@ -45,7 +45,6 @@ function runHTML({ h, run, score, raw, flags }, root) {
     <tr class="run-details" id="${id}" hidden><td colspan="7">
       <p class="review-mobile">${raw}/${score.scored} verifier passes · ${usd(score.cost_per_pass)} per pass · ${source(run.pr)}</p>
       <p>${source(run.job, "Public job")}${run.snapshot ? " · " + source(root + "data/" + run.snapshot, "Saved snapshot") : ""} · ${int(score.priced)} of ${int(score.scored)} attempts priced</p>
-      ${h.id === "nomos" && !score.priced ? "<p>The job summaries lack separate counts for reasoning tokens. Some model calls also lack token counts in the logs. The cost review is open.</p>" : ""}
       ${h.note ? `<p>${esc(h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
@@ -87,7 +86,10 @@ export function reviewHTML(boards, manifest, root) {
       // Keep links from earlier releases and issue replies working after a run moves to the archive.
       const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
       const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${trialList(r.flags)}</details>` : "";
-      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}</td></tr>`;
+      const missing = r.missingLogs?.length ? `<details><summary>Missing action logs</summary>
+        <ol>${r.missingLogs.map(({ task, trial }) => `<li>${esc(task)} · <code>${esc(trial)}</code></li>`).join("")}</ol>
+        ${source(r.job, "Original job")}</details>` : "";
+      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}${missing}</td></tr>`;
     }).join("")}</tbody></table></div></section>
   </div>`;
 }

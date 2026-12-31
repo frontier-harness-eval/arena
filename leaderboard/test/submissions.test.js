@@ -864,20 +864,39 @@ test("December 31 scores include only the current submission for each model", ()
   assert.equal(reviewHTML(all, manifest, "../").match(/Second model/g)?.length, 3);
 });
 
-test("review accounts for every submission through #149 once, matching per-model verifier and adjusted counts", () => {
+test("the five missing MindsHub logs stay separate from penalties and earlier submissions", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const find = (n) => unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)));
+  const pending = find(151);
+  assert.equal(pending.status, "Pending");
+  assert.equal(find(113).status, "Closed");
+  assert.equal(pending.flags, undefined);
+  assert.ok(!groups.flatMap((g) => g.rows).some((r) => r.run.pr.endsWith("/151")));
+  assert.deepEqual(pending.missingLogs.map((l) => l.task), [
+    "dna-insert", "dna-insert", "sqlite-with-gcov", "sqlite-with-gcov", "sqlite-with-gcov",
+  ]);
+  const html = reviewHTML(all, manifest, "../");
+  assert.equal(new Set(pending.missingLogs.map((l) => l.trial)).size, 5);
+  for (const { trial } of pending.missingLogs) assert.ok(html.includes(trial));
+  assert.ok(html.includes(pending.job));
+  assert.match(html, /id="source-151"/);
+});
+
+test("review accounts for every submission through #151 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 149;
+  const last = 151;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
-  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142];
+  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const html = reviewHTML(all, manifest, "../");
   assert.match(html, /id="source-56"/);
   assert.match(html, /id="source-46"/);
   assert.match(html, /id="source-65"/);
-  assert.match(html, /reasoning token counts from each public Harbor Hub trajectory\.json/);
+  assert.match(html, /Complete counts cover 477 of 499 graded trials/);
+  assert.ok(!html.includes("The cost review is open"));
   assert.ok(!html.includes("\u2014"));
   for (const { h, run, score, flags, raw } of rows) {
     const mi = data.models.findIndex((m) => m.id === run.model);
@@ -891,32 +910,48 @@ test("review accounts for every submission through #149 once, matching per-model
   for (const url of links) assert.ok(html.includes(url));
 });
 
-test("Nomos snapshots price reasoning tokens from public Harbor Hub trajectories", () => {
-  const { groups } = reviewData(all, manifest);
-  const rows = groups.flatMap((g) => g.rows).filter((r) => r.h.id === "nomos");
-  assert.equal(rows.length, 5);
-  const expected = {
-    "glm-5.3": [93, 99, "0.4377"],
-    "glm-5.3-flash": [97, 100, "0.0556"],
-    "deepseek-v4.1-flash-1017": [99, 100, "0.0457"],
-    "muse-spark-open": [90, 100, "0.3919"],
-    "kimi-k3": [98, 100, "0.3277"],
-  };
-  for (const { run, score } of rows) {
+test("Nomos prices complete calls once and keeps the original grades and penalties", () => {
+  const expected = new Map([
+    ["glm-5.3", [86, 99, 93, 2730449, "0.4377"]],
+    ["glm-5.3-flash", [87, 100, 97, 1963492, "0.0556"]],
+    ["deepseek-v4.1-flash-1017", [85, 100, 99, 1237807, "0.0457"]],
+    ["muse-spark-open", [84, 100, 90, 834082, "0.3919"]],
+    ["kimi-k3", [86, 100, 98, 712273, "0.3277"]],
+  ]);
+  const nomos = manifest.harnesses.find((h) => h.id === "nomos");
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  assert.equal(nomos.runs.length, expected.size);
+  for (const run of nomos.runs) {
     const { source, job, trials } = read(run.snapshot);
     assert.equal(source, run.job);
-    assert.ok(!JSON.stringify(job).includes("/home/"), run.model);
-    assert.equal(trials.length, 100);
-    assert.deepEqual(
-      trials.filter((t) => t.reward != null && t.input_tokens == null).map((t) => t.id).sort(),
-      [...(run.incompleteUsage || [])].sort(),
-      run.model
-    );
-    assert.deepEqual([score.priced, score.scored, score.cost_per_pass.toFixed(4)], expected[run.model], run.model);
+    assert.ok(!("jobs_dir" in job.config));
+    assert.equal(new Set(trials.map((t) => t.id)).size, 100);
+    const score = all.find((b) => b.model === run.model).harnesses.find((h) => h.id === nomos.id);
+    const reasoning = trials.reduce((total, r) => total + r.reasoning_tokens, 0);
+    assert.deepEqual([score.successful, score.scored, score.priced, reasoning, score.cost_per_pass.toFixed(4)], expected.get(run.model));
+    const rows = data.trials.filter((r) => r[at.harness] === score.order && data.models[r[at.model]].id === run.model);
+    const p = manifest.prices.models[run.model];
+    for (const [i, task] of data.tasks.entries()) {
+      const attempts = trials.filter((t) => t.task_name.endsWith("/" + task)).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+      assert.equal(attempts.length, 4);
+      for (const [k, t] of attempts.entries()) {
+        const row = rows.find((r) => r[at.task] === i && r[at.attempt] === k + 1);
+        assert.equal(row[at.outcome] === PASS, t.reward === 1, t.id);
+        assert.equal(row[at.outcome] === INFRA, t.reward === null, t.id);
+        const counts = [t.input_tokens, t.cache_tokens, t.output_tokens, t.reasoning_tokens];
+        if (t.reward === null || run.incompleteUsage.includes(t.id)) {
+          assert.ok(counts.every((v) => v === null), t.id);
+          assert.equal(row[at.cost_usd], null, t.id);
+          continue;
+        }
+        assert.ok(counts.every(Number.isSafeInteger), t.id);
+        const cost = (t.input_tokens - t.cache_tokens) * p.input + t.cache_tokens * p.cached_input
+          + (t.output_tokens + t.reasoning_tokens) * p.output;
+        assert.equal(row[at.cost_usd], Math.round(cost / 100) / 10000, t.id);
+      }
+    }
   }
-  const pooled = all.find((b) => b.all).harnesses.find((h) => h.id === "nomos");
-  assert.deepEqual(
-    [pooled.priced, pooled.scored, pooled.cost_per_task.toFixed(4), pooled.cost_per_pass.toFixed(4)],
-    [477, 499, "0.2063", "0.2405"]
-  );
+  const pooled = all.find((b) => b.all).harnesses.find((h) => h.id === nomos.id);
+  assert.deepEqual([pooled.successful, pooled.scored, pooled.priced, pooled.cost_per_task.toFixed(4), pooled.cost_per_pass.toFixed(4)],
+    [428, 499, 477, "0.2063", "0.2405"]);
 });

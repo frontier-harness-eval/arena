@@ -210,22 +210,18 @@ test("mountScatter filters rows per selected metric so unpriced harnesses stay o
   const app = read("src/app.js");
   assert.match(app, /const rowsFor = \(k\) => v\.harnesses\.filter\(\(h\) => \(k === "cost" \? h\.cost_per_task > 0 : h\.time_per_task != null\)\);|const rowsFor = \(k\) => v\.harnesses\.filter\(\(h\) => \(k === "cost" \? h\.cost_per_task > 0 : h\.time_per_task > 0\)\);/);
   assert.match(app, /metric = b\.dataset\.metric;\s*rows = rowsFor\(metric\);\s*m = scatterModel\(rows, metric\);/);
-  for (const b of boards(data)) {
-    const nomos = b.harnesses.find((h) => h.id === "nomos");
-    if (!nomos) continue;
-    assert.ok(nomos.cost_per_task > 0, b.model);
-    assert.ok(nomos.time_per_task > 0, b.model);
-  }
-  const ni = data.harnesses.findIndex((h) => h.id === "nomos");
-  const unpriced = {
-    ...data,
-    trials: data.trials.map((t) => (t[at.harness] === ni ? t.map((v, i) => (i === at.cost_usd ? null : v)) : t)),
-  };
-  for (const b of boards(unpriced)) {
-    const nomos = b.harnesses.find((h) => h.id === "nomos");
-    if (!nomos) continue;
-    assert.equal(nomos.cost_per_task, null, b.model);
-    assert.ok(nomos.time_per_task > 0, b.model);
+  const index = data.harnesses.findIndex((h) => h.id === "nomos");
+  const withoutPrices = structuredClone(data);
+  for (const row of withoutPrices.trials) if (row[at.harness] === index) row[at.cost_usd] = null;
+  const current = boards(data);
+  for (const board of boards(withoutPrices)) {
+    const masked = board.harnesses.find((h) => h.id === "nomos");
+    if (!masked) continue;
+    const priced = current.find((b) => b.model === board.model).harnesses.find((h) => h.id === "nomos");
+    assert.ok(priced.cost_per_task > 0, board.model);
+    assert.equal(masked.cost_per_task, null, board.model);
+    assert.ok(masked.time_per_task > 0, board.model);
+    assert.equal(masked.time_per_task, priced.time_per_task, board.model);
   }
 });
 
