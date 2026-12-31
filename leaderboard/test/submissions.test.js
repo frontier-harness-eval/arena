@@ -836,6 +836,37 @@ test("Lix keeps every first grade and applies three lookup penalties on 1214 onl
     sum("run_seconds"), sum("cost_usd").toFixed(4)], [137129498, 134129536, 5423277, 101704, "4.1062"]);
 });
 
+test("the Lix reference job is visible without adding a ranked attempt", () => {
+  const h = manifest.harnesses.find((h) => h.id === "lix-cli");
+  const [run] = h.runs, ref = run.reference;
+  const { job, source, trials } = read(ref.snapshot);
+  const ranked = data.harnesses.find((row) => row.id === h.id);
+  assert.equal(ranked.logo, "logos/lix-cli.png");
+  assert.deepEqual(ranked.submissions.map((s) => s.job), [run.job]);
+  assert.notEqual(run.job, ref.job);
+  assert.equal(source, ref.job);
+  assert.deepEqual([ref.attempts, attemptCount(job.config), ref.passed, ref.scored], [1, 1, 19, 25]);
+  assert.deepEqual(trials.map((t) => t.task_name.split("/").pop()).sort(), [...LITE.tasks].sort());
+  const digests = JSON.parse(readFileSync(new URL("../scripts/lite-digests.json", import.meta.url)));
+  for (const t of trials) {
+    assert.equal(t.task_digest, digests[t.task_name.split("/").pop()]);
+    assert.deepEqual([t.agent_name, t.agent_version, t.model_name, t.replaced], ["lix", run.version, run.model, []]);
+  }
+  const sum = (field) => trials.reduce((s, t) => s + t[field], 0);
+  assert.deepEqual([sum("reward"), new Set(trials.map((t) => t.id)).size], [ref.passed, ref.scored]);
+  const timeouts = trials.filter((t) => t.error_type === "AgentTimeoutError");
+  assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], [5, 1]);
+  assert.deepEqual([sum("input_tokens"), sum("cache_tokens"), sum("output_tokens")], [22101641, 21449344, 1352081]);
+  const price = manifest.prices.models[run.model];
+  const cost = trials.reduce((s, t) => s + Math.round(((t.input_tokens - t.cache_tokens) * price.input
+    + t.cache_tokens * price.cached_input + t.output_tokens * price.output) / 100), 0);
+  assert.equal(cost / 10000, 0.9734);
+  assert.match(JSON.stringify(methodRows(data, run.model)), /19\/25 in a separate unranked run/);
+  const html = reviewHTML(all, manifest, "../");
+  assert.match(html, /Unranked reference · 19\/25/);
+  assert.ok(html.includes(ref.job) && html.includes("../data/" + ref.snapshot));
+});
+
 test("December 31 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)

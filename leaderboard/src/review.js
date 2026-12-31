@@ -34,6 +34,7 @@ const trialList = (flags) => `<ol>${flags.map((f) => {
 }).join("")}</ol>`;
 
 function runHTML({ h, run, score, raw, flags }, root) {
+  const ref = run.reference;
   const number = run.pr.split("/").at(-1);
   const id = "run-" + number;
   const mark = h.logo ? `<img alt="" src="${root}static/${esc(h.logo)}">` : `<b style="background:${esc(h.color)}">${esc(h.label[0].toUpperCase())}</b>`;
@@ -48,6 +49,7 @@ function runHTML({ h, run, score, raw, flags }, root) {
       ${h.note ? `<p>${esc(h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
+      ${ref ? `<p><strong>Unranked reference · ${int(ref.passed)}/${int(ref.scored)}</strong> · ${source(ref.job, "Public job")} · ${source(root + "data/" + ref.snapshot, "Saved snapshot")}<br>${esc(ref.note)}</p>` : ""}
       ${run.previous ? `<details id="source-${esc(number)}"><summary>Earlier job (unranked)</summary>
         <p>${esc(run.previous.reason)}</p>${trialList(run.previous.flags || [])}</details>` : ""}
     </td></tr>`;
