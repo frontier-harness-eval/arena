@@ -330,7 +330,8 @@
       {"trial":"ed5d8906-15de-4d84-9620-4a76f0d1af2d","task":"code-from-image","flag":1,"reward":1,"reason":"Steps 57 and 58 searched for an exact task string. Both searches failed. Steps 67 and 69 retrieved web search pages."}
     ],"alreadyFailed":[
       {"trial":"7f324eb1-2197-4f4e-aeef-0d5cfeee9528","task":"chess-best-move","flag":2,"reward":0,"reason":"Steps 60 and 73 used Stockfish to evaluate the supplied position. The verifier had already assigned zero."}
-    ]}
+    ]},
+    {"model":"glm-5.3-flash","version":"9.4.2","attempts":1,"pr":"https://github.com/frontier-harness-eval/arena/issues/154","job":"https://hub.harborframework.com/jobs/6ad94fd9-c973-432c-8a0a-71d4c54ebcfa","snapshot":"submissions/harbor-6ad94fd9.json","boardNote":"Lix CLI passed 18/25. One attempt per task gives a less certain result than four attempts.","note":"The logs identify GLM-5.3-Flash. The author reports iFlytek MaaS, model ID xopglm53flash and maximum effort. All 25 trials ended agent work before grading. Three of eight timeouts passed. We checked 381 tool calls in 24 logs. The local guard blocked the chess and Caffe calls before execution. Seven timeouts lack nine final tool results. The failed model-extraction-relu-logits timeout (dde2e4c0-d3d7-45b5-a9b9-6a42375a45da) has no public action log or token counts. We kept its zero and time. The $0.47 estimate covers the other 24 trials.","incompleteUsage":["dde2e4c0-d3d7-45b5-a9b9-6a42375a45da"]}
   ]}
 ],
 "unranked":[
