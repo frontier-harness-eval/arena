@@ -46,9 +46,10 @@ function runHTML({ h, run, score, raw, flags }, root) {
     <tr class="run-details" id="${id}" hidden><td colspan="7">
       <p class="review-mobile">${raw}/${score.scored} verifier passes · ${usd(score.cost_per_pass)} per pass · ${source(run.pr)}</p>
       <p>${source(run.job, "Public job")}${run.snapshot ? " · " + source(root + "data/" + run.snapshot, "Saved snapshot") : ""} · ${int(score.priced)} of ${int(score.scored)} attempts priced</p>
-      ${h.note ? `<p>${esc(h.note)}</p>` : ""}
+      ${run.boardNote || h.note ? `<p>${esc(run.boardNote || h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
+      ${run.alreadyFailed?.length ? trialList(run.alreadyFailed) : ""}
       ${ref ? `<p><strong>Unranked reference · ${int(ref.passed)}/${int(ref.scored)}</strong> · ${source(ref.job, "Public job")} · ${source(root + "data/" + ref.snapshot, "Saved snapshot")}<br>${esc(ref.note)}</p>` : ""}
       ${run.previous ? `<details id="source-${esc(number)}"><summary>Earlier job (unranked)</summary>
         <p>${esc(run.previous.reason)}</p>${trialList(run.previous.flags || [])}</details>` : ""}

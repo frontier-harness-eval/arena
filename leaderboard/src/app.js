@@ -3,6 +3,7 @@
    rankings with task previews, a sticky rail with the model selector and section links, and the methodology. */
 import { DASH, dur, esc, pct, rankValue, usd } from "./format.js";
 import { COMMUNITY_MARK, boards, harnessLabel } from "./lite.js";
+import { AXES, scatterModel } from "./scatter.js";
 import { methodRows } from "./method.js";
 import { REPO_URL, participateHTML } from "./participate.js";
 import { mountThemeToggle } from "./theme.js";
@@ -53,30 +54,6 @@ function headHTML() {
 }
 
 // --------------------------------------------------------------- scatter
-const COST_TICKS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
-const FINE_COST_TICKS = [0.01, 0.1, 1, 10].flatMap((d) => [1, 1.5, 2, 3, 4, 5, 6, 7, 8].map((k) => +(d * k).toPrecision(2)));
-/* Cost ticks kept inside the plot; a range between two 1-2-5 ticks takes finer steps. */
-function costTicks(xMin, xMax) {
-  const at = (x) => 8 + (Math.log(x / xMin) / Math.log(xMax / xMin)) * 84, inside = (x) => at(x) >= 0 && at(x) <= 100;
-  const ticks = COST_TICKS.filter((x) => x >= xMin * 0.9 && x <= xMax * 1.1 && inside(x));
-  return ticks.length ? ticks : FINE_COST_TICKS.filter(inside);
-}
-const AXES = { cost: { key: "cost_per_task", label: "Average cost per task" }, time: { key: "time_per_task", label: "Average time per task" } };
-function scatterModel(rows, metric) {
-  const x = (h) => h[AXES[metric].key], y = (h) => h.pass_rate;
-  const xs = rows.map(x), ys = rows.map(y);
-  let xMin = Math.min(...xs), xMax = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
-  /* A board of one harness (or of equal values) still gets axes to read its point against. */
-  if (xMin === xMax) [xMin, xMax] = metric === "cost" ? [xMin / 2, xMax * 2] : [xMin / 2, xMax * 1.5];
-  if (yMin === yMax) [yMin, yMax] = [Math.max(0, yMin - 0.1), Math.min(1, yMax + 0.1)];
-  const norm = (val, lo, hi) => (hi === lo ? 50 : 8 + ((val - lo) / (hi - lo)) * 84);
-  const xPos = (val) => (metric === "cost" && xMax > xMin ? 8 + (Math.log(val / xMin) / Math.log(xMax / xMin)) * 84 : norm(val, xMin, xMax));
-  const frontier = rows.filter((h) => !rows.some((c) => x(c) <= x(h) && y(c) >= y(h) && (x(c) < x(h) || y(c) > y(h)))).sort((a, b) => x(a) - x(b));
-  const yTicks = Array.from({ length: 4 }, (_, i) => yMin + ((yMax - yMin) * i) / 3);
-  const xTicks = metric === "cost" ? costTicks(xMin, xMax) : Array.from({ length: 4 }, (_, i) => xMin + ((xMax - xMin) * i) / 3);
-  return { x, y, xPos, yPos: (h) => norm(y(h), yMin, yMax), yTickPos: (t) => norm(t, yMin, yMax), frontier, xTicks, yTicks };
-}
-
 /* Drawn like the theme toggle's icons. */
 const TROPHY = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 2.5h7v3a3.5 3.5 0 0 1-7 0z"/><path d="M4.5 3.5H2.5v.8a2.2 2.2 0 0 0 2.2 2.2M11.5 3.5h2v.8a2.2 2.2 0 0 1-2.2 2.2"/><path d="M8 9v3M5.5 13.5h5"/></svg>';
 /* GitHub's mark (Octicons mark-github, 16px). */
@@ -92,8 +69,7 @@ function scatterHTML(v) {
 
 function mountScatter(root, v) {
   const box = root.querySelector(".scatter"), plot = box.querySelector(".scatter-plot");
-  const rowsFor = (k) => v.harnesses.filter((h) => (k === "cost" ? h.cost_per_task > 0 : h.time_per_task > 0));
-  let metric = "cost", rows = rowsFor(metric), m = scatterModel(rows, metric), activeId = null;
+  let metric = "cost", m = scatterModel(v.harnesses, metric), activeId = null;
   const fmtX = (val) => (metric === "cost" ? usd(val) : dur(val));
   const fmtTick = (val) => (metric === "cost" ? `$${Number.isInteger(val) ? val : val.toFixed(val < 1 ? 2 : 1)}` : dur(val));
   const shapeHTML = (id) => `<i class="scatter-mark" data-shape="${v.shape(id)}"></i>`;
@@ -104,7 +80,7 @@ function mountScatter(root, v) {
     plot.innerHTML = `<svg class="pareto-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="pareto-line" points="${line}"></polyline></svg><div class="scatter-axis-y">Pass rate</div>`
       + m.yTicks.map((t) => `<div class="scatter-grid-y" style="bottom:${m.yTickPos(t)}%"><span>${pct(t)}</span></div>`).join("")
       + m.xTicks.map((t) => `<div class="scatter-grid-x" style="left:${m.xPos(t)}%"><span>${fmtTick(t)}</span></div>`).join("")
-      + rows.map((h) => {
+      + m.rows.map((h) => {
         const c = v.color(h.id), value = `${pct(h.pass_rate)} · ${fmtX(m.x(h))}`;
         return `<button class="scatter-point" type="button" data-harness="${esc(h.id)}"${m.frontier.includes(h) ? ' data-frontier="true"' : ""} style="left:${m.xPos(m.x(h))}%;bottom:${m.yPos(h)}%;color:${c}" aria-label="${esc(aria(h, false))}">${markHTML(h.id)}<span class="scatter-label">${esc(v.label(h.id))}<small>${value}</small></span><span class="scatter-tooltip"><strong>${esc(v.label(h.id))}</strong><small>${value}</small></span></button>`;
       }).join("");
@@ -120,7 +96,7 @@ function mountScatter(root, v) {
   const setActive = (id) => {
     if (id === activeId) return;
     activeId = id;
-    const svg = plot.querySelector(".pareto-layer"), a = rows.find((h) => h.id === id);
+    const svg = plot.querySelector(".pareto-layer"), a = m.rows.find((h) => h.id === id);
     svg.querySelectorAll(".kill-zone, .kill-line").forEach((e) => e.remove());
     if (a) {
       const x = m.xPos(m.x(a)), y = m.yPos(a);
@@ -128,7 +104,7 @@ function mountScatter(root, v) {
       box.dataset.active = "true";
     } else delete box.dataset.active;
     for (const btn of plot.querySelectorAll(".scatter-point")) {
-      const h = rows.find((r) => r.id === btn.dataset.harness);
+      const h = m.rows.find((r) => r.id === btn.dataset.harness);
       const killed = !!(a && h !== a && m.x(h) >= m.x(a) && m.y(h) <= m.y(a) && (m.x(h) > m.x(a) || m.y(h) < m.y(a)));
       btn.toggleAttribute("data-killed", killed);
       btn.toggleAttribute("data-active", h === a);
@@ -167,8 +143,7 @@ function mountScatter(root, v) {
     const b = e.target.closest("button");
     if (!b || b.dataset.metric === metric) return;
     metric = b.dataset.metric;
-    rows = rowsFor(metric);
-    m = scatterModel(rows, metric);
+    m = scatterModel(v.harnesses, metric);
     box.querySelectorAll(".metric-toggle button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     draw();
   });

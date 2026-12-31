@@ -157,11 +157,13 @@ for (const h of manifest.harnesses) {
     const missing = LITE.tasks.filter((n) => (byTask.get(n) || []).length !== attempts);
     if (missing.length || byTask.size !== LITE.tasks.length) throw new Error(`${run.job}: not ${attempts} trials of every task (${missing.join(", ")})`);
     const flags = new Map((run.flags || []).map((f) => [f.trial, f.flag]));
-    if (flags.size !== (run.flags || []).length) throw new Error(`${run.job}: duplicate flag`);
-    for (const f of run.flags || []) {
+    const findings = [...(run.flags || []), ...(run.alreadyFailed || [])];
+    if (new Set(findings.map((f) => f.trial)).size !== findings.length) throw new Error(`${run.job}: duplicate flag`);
+    for (const f of findings) {
       if (![1, 2].includes(f.flag) || !f.reason) throw new Error(`${run.job}: flag for ${f.trial} needs flag 1 or 2 and a reason`);
       const trial = items.find((t) => t.id === f.trial);
-      if (trial?.reward !== 1) throw new Error(`${run.job}: flagged trial ${f.trial} is not a verifier pass in the job`);
+      const expected = flags.has(f.trial) ? 1 : 0;
+      if (trial?.reward !== expected || (f.reward ?? 1) !== expected) throw new Error(`${run.job}: wrong grade for ${f.trial}`);
       if (f.task && f.task !== trial.task_name.split("/").pop()) throw new Error(`${run.job}: wrong task for ${f.trial}`);
     }
     const incomplete = new Set(run.incompleteUsage ?? []);
@@ -191,7 +193,7 @@ for (const h of manifest.harnesses) {
   const distinct = [...new Set(Object.values(versions))];
   harnesses.push({ id: h.id, label: h.label, logo: h.logo || null, color: h.color || null, version: distinct.length === 1 ? distinct[0] : null,
     ...(distinct.length > 1 ? { versions } : {}), ...(h.community ? { community: true } : {}), ...(h.note ? { note: h.note } : {}),
-    submissions: runs.map(({ model, pr, job }) => ({ model, pr, job })) });
+    submissions: runs.map(({ model, pr, job, boardNote }) => ({ model, pr, job, ...(boardNote ? { note: boardNote } : {}) })) });
 }
 
 const T = TRIAL_FIELDS.indexOf("task"), A = TRIAL_FIELDS.indexOf("attempt");

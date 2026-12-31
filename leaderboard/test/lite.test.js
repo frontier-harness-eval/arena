@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import { FAIL, INFRA, LITE, PASS, TIMEOUT, TRIAL_FIELDS, boards, harnessLabel, subset } from "../src/lite.js";
+import { scatterModel } from "../src/scatter.js";
 import { methodRows } from "../src/method.js";
 import { THEMES, mountThemeToggle, nextTheme } from "../src/theme.js";
 import { REPO_URL, SUBMIT_URL, participateHTML } from "../src/participate.js";
@@ -82,7 +83,7 @@ test("each submitted harness holds one trial per task and attempt for each of it
     for (const r of s.runs) if (r.excluded != null) assert.ok(typeof r.excluded === "string" && r.excluded, `${s.id} × ${r.model}: an excluded run gives its reason`);
     assert.equal(h.community, s.community || undefined);
     assert.equal(harnessLabel(h), s.community ? `${s.label} (community)` : s.label);
-    assert.deepEqual(h.submissions, runs.map(({ model, pr, job }) => ({ model, pr, job })));
+    assert.deepEqual(h.submissions, runs.map(({ model, pr, job, boardNote }) => ({ model, pr, job, ...(boardNote ? { note: boardNote } : {}) })));
     for (const run of s.runs) {
       const harbor = /^https:\/\/hub\.harborframework\.com\/jobs\/[0-9a-f-]{36}$/.test(run.job);
       if (!run.snapshot) { assert.ok(harbor, run.job); continue; }
@@ -206,10 +207,19 @@ test("without submissions, all models pools 8,547 passes over 11,000 scored tria
   assert.deepEqual([total("successful"), total("scored")], [reference.headline.passes, reference.headline.scored]);
 });
 
-test("mountScatter filters rows per selected metric so unpriced harnesses stay on the Speed scatter plot", () => {
-  const app = read("src/app.js");
-  assert.match(app, /const rowsFor = \(k\) => v\.harnesses\.filter\(\(h\) => \(k === "cost" \? h\.cost_per_task > 0 : h\.time_per_task != null\)\);|const rowsFor = \(k\) => v\.harnesses\.filter\(\(h\) => \(k === "cost" \? h\.cost_per_task > 0 : h\.time_per_task > 0\)\);/);
-  assert.match(app, /metric = b\.dataset\.metric;\s*rows = rowsFor\(metric\);\s*m = scatterModel\(rows, metric\);/);
+test("the cost plot includes free trials and uses a valid scale at zero", () => {
+  const spark = boards(data).find((b) => b.model === "spark-x2.6-4b");
+  const free = scatterModel(spark.harnesses, "cost");
+  assert.deepEqual(free.xTicks, [0]);
+  assert.equal(free.rows.length, 1);
+  assert.equal(free.xPos(free.x(free.rows[0])), 50);
+  const mixed = scatterModel([...spark.harnesses, { cost_per_task: 1, pass_rate: 0.8 }], "cost");
+  assert.equal(mixed.xPos(0), 8);
+  assert.equal(mixed.xPos(1), 92);
+  assert.ok(mixed.xTicks.every((x) => Number.isFinite(mixed.xPos(x))));
+});
+
+test("the plot excludes unpriced harnesses from cost and keeps their speed", () => {
   const index = data.harnesses.findIndex((h) => h.id === "nomos");
   const withoutPrices = structuredClone(data);
   for (const row of withoutPrices.trials) if (row[at.harness] === index) row[at.cost_usd] = null;
@@ -220,6 +230,8 @@ test("mountScatter filters rows per selected metric so unpriced harnesses stay o
     const priced = current.find((b) => b.model === board.model).harnesses.find((h) => h.id === "nomos");
     assert.ok(priced.cost_per_task > 0, board.model);
     assert.equal(masked.cost_per_task, null, board.model);
+    assert.ok(!scatterModel(board.harnesses, "cost").rows.includes(masked));
+    assert.ok(scatterModel(board.harnesses, "time").rows.includes(masked));
     assert.ok(masked.time_per_task > 0, board.model);
     assert.equal(masked.time_per_task, priced.time_per_task, board.model);
   }

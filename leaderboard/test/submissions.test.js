@@ -797,11 +797,11 @@ test("Flywork Kimi replaces #76, keeps the timeout pass and recovers the Caffe u
   }
 });
 
-test("Lix keeps every first grade and applies three lookup penalties on 1214 only", () => {
+test("Lix keeps every first grade and applies three lookup penalties on 1214", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const { h, run, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/149"));
   assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.4.2", "deepseek-v4.1-flash-1214"]);
-  assert.deepEqual(all.filter((b) => b.harnesses.some((x) => x.id === h.id)).map((b) => b.model), [run.model]);
+  assert.deepEqual(all.filter((b) => b.harnesses.some((x) => x.id === h.id)).map((b) => b.model), [run.model, "spark-x2.6-4b"]);
   assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/133"))).status, "Withdrawn");
   assert.deepEqual([raw, score.successful, score.scored, score.priced], [63, 60, 100, 100]);
   assert.deepEqual(flags.map((f) => [f.trial, f.task, f.flag]), [
@@ -818,7 +818,8 @@ test("Lix keeps every first grade and applies three lookup penalties on 1214 onl
   assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], [21, 5]);
   assert.ok(timeouts.some((t) => t.id === flags[2].trial && t.reward === 1));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
-  const rows = data.trials.filter((t) => t[at.harness] === score.order);
+  const mi = data.models.findIndex((m) => m.id === run.model);
+  const rows = data.trials.filter((t) => t[at.harness] === score.order && t[at.model] === mi);
   for (const [i, task] of data.tasks.entries()) {
     const attempts = trials.filter((t) => t.task_name.endsWith("/" + task)).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
     assert.equal(attempts.length, 4);
@@ -842,7 +843,7 @@ test("the Lix reference job is visible without adding a ranked attempt", () => {
   const { job, source, trials } = read(ref.snapshot);
   const ranked = data.harnesses.find((row) => row.id === h.id);
   assert.equal(ranked.logo, "logos/lix-cli.png");
-  assert.deepEqual(ranked.submissions.map((s) => s.job), [run.job]);
+  assert.deepEqual(ranked.submissions.filter((s) => s.model === run.model).map((s) => s.job), [run.job]);
   assert.notEqual(run.job, ref.job);
   assert.equal(source, ref.job);
   assert.deepEqual([ref.attempts, attemptCount(job.config), ref.passed, ref.scored], [1, 1, 19, 25]);
@@ -867,6 +868,49 @@ test("the Lix reference job is visible without adding a ranked attempt", () => {
   assert.ok(html.includes(ref.job) && html.includes("../data/" + ref.snapshot));
 });
 
+test("Spark uses its own board and temporary free rate, with no second deduction for Stockfish", () => {
+  const model = "spark-x2.6-4b";
+  const { groups } = reviewData(all, manifest);
+  const [{ h, run, score, raw, flags }] = groups.find((g) => g.model === model).rows;
+  assert.deepEqual([h.id, run.version, raw, score.successful, score.scored, score.priced], ["lix-cli", "9.4.0", 42, 40, 100, 100]);
+  assert.deepEqual([score.cost_per_task, score.cost_per_pass, usd(score.cost_per_pass)], [0, 0, "$0"]);
+  const methods = JSON.stringify(methodRows(data, model));
+  assert.match(methods, /iFlytek limited-time free rate/);
+  assert.doesNotMatch(methods, /19\/25|60\/100/);
+  assert.deepEqual(flags.map((f) => [f.trial, f.flag]), [
+    ["cf014523-c27e-4735-91d8-7e2036755006", 1],
+    ["ed5d8906-15de-4d84-9620-4a76f0d1af2d", 1],
+  ]);
+  const [engine] = run.alreadyFailed;
+  assert.deepEqual([engine.trial, engine.reward], ["7f324eb1-2197-4f4e-aeef-0d5cfeee9528", 0]);
+  const html = reviewHTML(all, manifest, "../");
+  assert.ok(html.includes(engine.trial) && html.includes("Chess engine · Already failed"));
+  const { job, trials, source } = read(run.snapshot);
+  assert.equal(source, run.job);
+  assert.equal(attemptCount(job.config), 4);
+  assert.equal(new Set(trials.map((t) => t.id)).size, 100);
+  const digests = JSON.parse(readFileSync(new URL("../scripts/lite-digests.json", import.meta.url)));
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  const mi = data.models.findIndex((m) => m.id === model);
+  assert.equal(data.models[mi].pooled, false);
+  const rows = data.trials.filter((t) => t[at.model] === mi && t[at.harness] === score.order);
+  for (const [i, task] of data.tasks.entries()) {
+    const attempts = trials.filter((t) => t.task_name.endsWith("/" + task)).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+    assert.equal(attempts.length, 4);
+    for (const [n, t] of attempts.entries()) {
+      const row = rows.find((r) => r[at.task] === i && r[at.attempt] === n + 1);
+      assert.equal(t.task_digest, digests[task]);
+      assert.deepEqual([t.agent_name, t.agent_version, t.model_name, t.replaced], ["lix", run.version, model, []]);
+      assert.equal(row[at.outcome], t.reward ? PASS : t.error_type === "AgentTimeoutError" ? TIMEOUT : FAIL);
+      assert.equal(row[at.flag], flags.some((f) => f.trial === t.id) ? 1 : 0);
+      assert.equal(row[at.cost_usd], 0);
+    }
+  }
+  const sum = (field) => rows.reduce((s, t) => s + t[at[field]], 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), trials.reduce((s, t) => s + t.output_tokens, 0),
+    sum("run_seconds")], [152831928, 148817664, 1668103, 78907]);
+});
+
 test("December 31 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
@@ -882,7 +926,7 @@ test("December 31 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
     140: [90, 100], 141: [88, 100], 143: [94, 100], 144: [77, 100], 145: [92, 100], 146: [92, 100], 147: [94, 100], 148: [93, 98],
-    149: [60, 100],
+    149: [60, 100], 153: [40, 100],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -913,13 +957,13 @@ test("the five missing MindsHub logs stay separate from penalties and earlier su
   assert.match(html, /id="source-151"/);
 });
 
-test("review accounts for every submission through #151 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #153 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 151;
+  const last = 153;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
-  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150];
+  const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150, 152];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const html = reviewHTML(all, manifest, "../");

@@ -46,7 +46,10 @@ export function methodRows(data, modelId) {
       ]),
       ["effort", ...effort],
       ...(own.note ? [["model version", own.note]] : []),
-      ...data.harnesses.flatMap((h, i) => h.note && onBoard.has(i) ? [[h.label, h.note]] : []),
+      ...data.harnesses.flatMap((h, i) => {
+        const note = h.submissions?.find((s) => s.model === modelId)?.note ?? h.note;
+        return note && onBoard.has(i) ? [[h.label, note]] : [];
+      }),
       ["attempts per task", [...attemptsUsed].sort((a, b) => a - b).map(int).join(" or ")],
       ["trials per model", range([Math.min(...counts), Math.max(...counts)], int),
         mixed ? "· varies by submission" : `= ${int(r.tasks)} × ${int(harnesses)} × ${int(attempts)}`],
