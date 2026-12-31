@@ -213,6 +213,17 @@ test("mountScatter filters rows per selected metric so unpriced harnesses stay o
   for (const b of boards(data)) {
     const nomos = b.harnesses.find((h) => h.id === "nomos");
     if (!nomos) continue;
+    assert.ok(nomos.cost_per_task > 0, b.model);
+    assert.ok(nomos.time_per_task > 0, b.model);
+  }
+  const ni = data.harnesses.findIndex((h) => h.id === "nomos");
+  const unpriced = {
+    ...data,
+    trials: data.trials.map((t) => (t[at.harness] === ni ? t.map((v, i) => (i === at.cost_usd ? null : v)) : t)),
+  };
+  for (const b of boards(unpriced)) {
+    const nomos = b.harnesses.find((h) => h.id === "nomos");
+    if (!nomos) continue;
     assert.equal(nomos.cost_per_task, null, b.model);
     assert.ok(nomos.time_per_task > 0, b.model);
   }
