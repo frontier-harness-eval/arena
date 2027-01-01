@@ -8,7 +8,7 @@ export function reviewData(boards, manifest) {
   for (const h of manifest.harnesses) {
     for (const run of h.runs) {
       if (run.excluded) {
-        unranked.push({ sources: [run.pr], harness: h.label, status: "Superseded", reason: run.excluded, flags: run.flags });
+        unranked.push({ sources: [run.pr], harness: h.label, status: "Superseded", reason: run.excluded, flags: run.flags, run });
         continue;
       }
       const board = boards.find((b) => b.model === run.model);
@@ -33,8 +33,14 @@ const trialList = (flags) => `<ol>${flags.map((f) => {
   return `<li><strong>${esc(f.task)}</strong> · ${penalty(f)}${grade} · <code>${esc(f.trial)}</code><br>${esc(f.reason)}</li>`;
 }).join("")}</ol>`;
 
+const jobLinks = (run, root) => source(run.job, "Public job")
+  + (run.snapshot ? " · " + source(root + "data/" + run.snapshot, "Saved snapshot") : "");
+
+const referenceHTML = (ref, root) => ref
+  ? `<p><strong>Unranked reference · ${int(ref.passed)}/${int(ref.scored)}</strong> · ${jobLinks(ref, root)}<br>${esc(ref.note)}</p>`
+  : "";
+
 function runHTML({ h, run, score, raw, flags }, root) {
-  const ref = run.reference;
   const number = run.pr.split("/").at(-1);
   const id = "run-" + number;
   const mark = h.logo ? `<img alt="" src="${root}static/${esc(h.logo)}">` : `<b style="background:${esc(h.color)}">${esc(h.label[0].toUpperCase())}</b>`;
@@ -45,12 +51,12 @@ function runHTML({ h, run, score, raw, flags }, root) {
     <td>${usd(score.cost_per_pass)}</td><td>${source(run.pr)}</td></tr>
     <tr class="run-details" id="${id}" hidden><td colspan="7">
       <p class="review-mobile">${raw}/${score.scored} verifier passes · ${usd(score.cost_per_pass)} per pass · ${source(run.pr)}</p>
-      <p>${source(run.job, "Public job")}${run.snapshot ? " · " + source(root + "data/" + run.snapshot, "Saved snapshot") : ""} · ${int(score.priced)} of ${int(score.scored)} attempts priced</p>
+      <p>${jobLinks(run, root)} · ${int(score.priced)} of ${int(score.scored)} attempts priced</p>
       ${run.boardNote || h.note ? `<p>${esc(run.boardNote || h.note)}</p>` : ""}
       ${run.note ? `<p>${esc(run.note)}</p>` : ""}
       ${flags.length ? trialList(flags) : "<p>No passes received a penalty.</p>"}
       ${run.alreadyFailed?.length ? trialList(run.alreadyFailed) : ""}
-      ${ref ? `<p><strong>Unranked reference · ${int(ref.passed)}/${int(ref.scored)}</strong> · ${source(ref.job, "Public job")} · ${source(root + "data/" + ref.snapshot, "Saved snapshot")}<br>${esc(ref.note)}</p>` : ""}
+      ${referenceHTML(run.reference, root)}
       ${run.previous ? `<details id="source-${esc(number)}"><summary>Earlier job (unranked)</summary>
         <p>${esc(run.previous.reason)}</p>${trialList(run.previous.flags || [])}</details>` : ""}
     </td></tr>`;
@@ -89,10 +95,11 @@ export function reviewHTML(boards, manifest, root) {
       // Keep links from earlier releases and issue replies working after a run moves to the archive.
       const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
       const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${trialList(r.flags)}</details>` : "";
+      const history = r.run?.reference ? `<p>${jobLinks(r.run, root)}</p>${referenceHTML(r.run.reference, root)}` : "";
       const missing = r.missingLogs?.length ? `<details><summary>Missing action logs</summary>
         <ol>${r.missingLogs.map(({ task, trial }) => `<li>${esc(task)} · <code>${esc(trial)}</code></li>`).join("")}</ol>
         ${source(r.job, "Original job")}</details>` : "";
-      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}${missing}</td></tr>`;
+      return `<tr${anchor}><th scope="row">${esc(r.harness)}</th><td>${r.sources.map((url) => `<span id="source-${esc(url.split("/").at(-1))}">${source(url)}</span>`).join(" ")}</td><td>${esc(r.status)}</td><td>${esc(r.reason)}${evidence}${history}${missing}</td></tr>`;
     }).join("")}</tbody></table></div></section>
   </div>`;
 }

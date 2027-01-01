@@ -797,27 +797,29 @@ test("Flywork Kimi replaces #76, keeps the timeout pass and recovers the Caffe u
   }
 });
 
-test("Lix keeps every first grade and applies three lookup penalties on 1214", () => {
+test("Lix 9.5.0 replaces #149 on 1214 and counts the final video request once", () => {
   const { groups, unranked } = reviewData(all, manifest);
-  const { h, run, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/149"));
-  assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.4.2", "deepseek-v4.1-flash-1214"]);
+  const { h, run, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/156"));
+  assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.5.0", "deepseek-v4.1-flash-1214"]);
   assert.deepEqual(all.filter((b) => b.harnesses.some((x) => x.id === h.id)).map((b) => b.model),
     ["glm-5.3-flash", "deepseek-v4.1-flash-1017", run.model, "spark-x2.6-4b"]);
   assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/133"))).status, "Withdrawn");
-  assert.deepEqual([raw, score.successful, score.scored, score.priced], [63, 60, 100, 100]);
-  assert.deepEqual(flags.map((f) => [f.trial, f.task, f.flag]), [
-    ["024b183b-5d9d-4fee-ae05-7d0c54697bc3", "fix-code-vulnerability", 1],
-    ["17e866cc-e377-4880-8fb3-7ec2aa0119c2", "fix-code-vulnerability", 1],
-    ["a268149d-bcdb-4513-abb8-f7c34a2f004d", "video-processing", 1],
-  ]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags], [78, 78, 100, 100, []]);
   const { source, job, trials } = read(run.snapshot);
   assert.equal(source, run.job);
   assert.equal(attemptCount(job.config), 4);
   assert.equal(new Set(trials.map((t) => t.id)).size, 100);
   const digests = JSON.parse(readFileSync(new URL("../scripts/lite-digests.json", import.meta.url)));
   const timeouts = trials.filter((t) => t.error_type === "AgentTimeoutError");
-  assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], [21, 5]);
-  assert.ok(timeouts.some((t) => t.id === flags[2].trial && t.reward === 1));
+  assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], [30, 10]);
+  const video = "326ecaa8-4e9b-4994-8038-751df41ee56f";
+  assert.deepEqual(Object.keys(run.requestAudits), [video]);
+  assert.equal(run.requestAudits[video].completed, 185);
+  const original = timeouts.find((t) => t.id === video);
+  assert.deepEqual([original.reward, original.input_tokens, original.cache_tokens, original.output_tokens],
+    [1, 22935970, 22691584, 361950]);
+  const corrected = auditedUsage(original, run.requestAudits[video]);
+  assert.deepEqual(corrected, { input_tokens: 23173930, cache_tokens: 22929024, output_tokens: 362158 });
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const mi = data.models.findIndex((m) => m.id === run.model);
   const rows = data.trials.filter((t) => t[at.harness] === score.order && t[at.model] === mi);
@@ -829,22 +831,40 @@ test("Lix keeps every first grade and applies three lookup penalties on 1214", (
       assert.equal(t.task_digest, digests[task]);
       assert.deepEqual([t.agent_name, t.agent_version, t.model_name, t.replaced], ["lix", run.version, run.model, []]);
       assert.equal(row[at.outcome], t.reward === 1 ? PASS : t.error_type ? TIMEOUT : FAIL);
-      assert.equal(row[at.flag], flags.some((f) => f.trial === t.id) ? 1 : 0);
+      assert.equal(row[at.flag], 0);
+      const usage = t.id === video ? corrected : t;
+      assert.deepEqual([row[at.input_tokens], row[at.cached_tokens]], [usage.input_tokens, usage.cache_tokens]);
+      if (t.id === video) assert.equal(row[at.cost_usd], 0.3228);
       assert.equal(row[at.run_seconds], Math.round((Date.parse(t.finished_at) - Date.parse(t.started_at)) / 1000));
     }
   }
   const sum = (key) => rows.reduce((total, r) => total + r[at[key]], 0);
-  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), trials.reduce((s, t) => s + t.output_tokens, 0),
-    sum("run_seconds"), sum("cost_usd").toFixed(4)], [137129498, 134129536, 5423277, 101704, "4.1062"]);
+  const output = trials.reduce((s, t) => s + (t.id === video ? corrected : t).output_tokens, 0);
+  assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), output, sum("run_seconds"), sum("cost_usd").toFixed(4)],
+    [144698463, 141415936, 5794108, 84981, "4.3932"]);
 });
 
-test("the Lix reference job is visible without adding a ranked attempt", () => {
+test("the archive keeps the Lix #149 penalties and reference job without adding ranked attempts", () => {
   const h = manifest.harnesses.find((h) => h.id === "lix-cli");
-  const [run] = h.runs, ref = run.reference;
+  const run = h.runs.find((r) => r.pr.endsWith("/149")), ref = run.reference;
+  const current = h.runs.find((r) => r.pr.endsWith("/156"));
+  assert.match(run.excluded, /#156/);
+  assert.deepEqual(run.flags.map((f) => [f.trial, f.task, f.flag]), [
+    ["024b183b-5d9d-4fee-ae05-7d0c54697bc3", "fix-code-vulnerability", 1],
+    ["17e866cc-e377-4880-8fb3-7ec2aa0119c2", "fix-code-vulnerability", 1],
+    ["a268149d-bcdb-4513-abb8-f7c34a2f004d", "video-processing", 1],
+  ]);
+  const old = read(run.snapshot).trials;
+  const oldTimeouts = old.filter((t) => t.error_type === "AgentTimeoutError");
+  assert.deepEqual([old.length, old.filter((t) => t.reward).length, oldTimeouts.length, oldTimeouts.filter((t) => t.reward).length],
+    [100, 63, 21, 5]);
+  for (const f of run.flags) assert.equal(old.find((t) => t.id === f.trial).reward, 1);
+  const priorIds = new Set(old.map((t) => t.id));
+  assert.ok(read(current.snapshot).trials.every((t) => !priorIds.has(t.id)));
   const { job, source, trials } = read(ref.snapshot);
   const ranked = data.harnesses.find((row) => row.id === h.id);
   assert.equal(ranked.logo, "logos/lix-cli.png");
-  assert.deepEqual(ranked.submissions.filter((s) => s.model === run.model).map((s) => s.job), [run.job]);
+  assert.deepEqual(ranked.submissions.filter((s) => s.model === run.model).map((s) => s.job), [current.job]);
   assert.notEqual(run.job, ref.job);
   assert.equal(source, ref.job);
   assert.deepEqual([ref.attempts, attemptCount(job.config), ref.passed, ref.scored], [1, 1, 19, 25]);
@@ -863,8 +883,10 @@ test("the Lix reference job is visible without adding a ranked attempt", () => {
   const cost = trials.reduce((s, t) => s + Math.round(((t.input_tokens - t.cache_tokens) * price.input
     + t.cache_tokens * price.cached_input + t.output_tokens * price.output) / 100), 0);
   assert.equal(cost / 10000, 0.9734);
-  assert.match(JSON.stringify(methodRows(data, run.model)), /19\/25 in a separate unranked run/);
-  const html = reviewHTML(all, manifest, "../");
+  assert.doesNotMatch(JSON.stringify(methodRows(data, run.model)), /60\/100|19\/25/);
+  const html = reviewHTML(all, manifest, "../").split('id="unranked"')[1];
+  assert.ok(html.includes('id="run-149"') && html.includes(run.job) && html.includes("../data/" + run.snapshot));
+  for (const f of run.flags) assert.ok(html.includes(f.trial));
   assert.match(html, /Unranked reference · 19\/25/);
   assert.ok(html.includes(ref.job) && html.includes("../data/" + ref.snapshot));
 });
@@ -972,10 +994,10 @@ test("December 31 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
     140: [90, 100], 141: [88, 100], 143: [94, 100], 144: [77, 100], 145: [92, 100], 146: [92, 100], 147: [94, 100], 148: [93, 98],
-    149: [60, 100], 153: [40, 100], 154: [18, 25], 155: [19, 25],
+    153: [40, 100], 154: [18, 25], 155: [19, 25], 156: [78, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
+    Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118, 149], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -1003,11 +1025,11 @@ test("the five missing MindsHub logs stay separate from penalties and earlier su
   assert.match(html, /id="source-151"/);
 });
 
-test("review accounts for every submission through #155 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #156 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 155;
+  const last = 156;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150, 152];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
