@@ -802,7 +802,7 @@ test("Lix keeps every first grade and applies three lookup penalties on 1214", (
   const { h, run, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/149"));
   assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.4.2", "deepseek-v4.1-flash-1214"]);
   assert.deepEqual(all.filter((b) => b.harnesses.some((x) => x.id === h.id)).map((b) => b.model),
-    ["glm-5.3-flash", run.model, "spark-x2.6-4b"]);
+    ["glm-5.3-flash", "deepseek-v4.1-flash-1017", run.model, "spark-x2.6-4b"]);
   assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/133"))).status, "Withdrawn");
   assert.deepEqual([raw, score.successful, score.scored, score.priced], [63, 60, 100, 100]);
   assert.deepEqual(flags.map((f) => [f.trial, f.task, f.flag]), [
@@ -912,19 +912,18 @@ test("Spark uses its own board and temporary free rate, with no second deduction
     sum("run_seconds")], [152831928, 148817664, 1668103, 78907]);
 });
 
-test("Lix on GLM Flash counts all 25 grades and times, with costs for 24 trials", () => {
+function checkLixSingleAttempt({ issue, version, model, passes, missing, timeoutCounts, usage }) {
   const { groups } = reviewData(all, manifest);
-  const { h, run, score, raw, flags } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/154"));
-  assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.4.2", "glm-5.3-flash"]);
-  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags], [18, 18, 25, 24, []]);
-  assert.match(JSON.stringify(methodRows(data, run.model)), /Lix CLI passed 18\/25/);
+  const { h, run, score, raw, flags } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/" + issue));
+  assert.deepEqual([h.id, run.version, run.model], ["lix-cli", version, model]);
+  assert.deepEqual([raw, score.successful, score.scored, score.priced, flags], [passes, passes, 25, missing ? 24 : 25, []]);
+  assert.ok(JSON.stringify(methodRows(data, model)).includes(`Lix CLI passed ${passes}/25`));
   const { job, source, trials } = read(run.snapshot);
   assert.equal(source, run.job);
   assert.deepEqual([attemptCount(job.config), run.attempts, new Set(trials.map((t) => t.id)).size], [1, 1, 25]);
-  const missing = "dde2e4c0-d3d7-45b5-a9b9-6a42375a45da";
-  assert.deepEqual(run.incompleteUsage, [missing]);
+  assert.deepEqual(run.incompleteUsage ?? [], missing ? [missing] : []);
   const timeouts = trials.filter((t) => t.error_type === "AgentTimeoutError");
-  assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], [8, 3]);
+  assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward === 1).length], timeoutCounts);
   const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
   const mi = data.models.findIndex((m) => m.id === run.model);
   const rows = data.trials.filter((t) => t[at.harness] === score.order && t[at.model] === mi);
@@ -941,7 +940,21 @@ test("Lix on GLM Flash counts all 25 grades and times, with costs for 24 trials"
   }
   const sum = (field) => rows.reduce((s, t) => s + t[at[field]], 0);
   assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), trials.reduce((s, t) => s + t.output_tokens, 0),
-    sum("run_seconds"), sum("cost_usd").toFixed(4)], [4095893, 3507712, 557262, 19783, "0.4721"]);
+    sum("run_seconds"), sum("cost_usd").toFixed(4)], usage);
+}
+
+test("Lix on GLM Flash counts all 25 grades and times, with costs for 24 trials", () => {
+  checkLixSingleAttempt({
+    issue: 154, version: "9.4.2", model: "glm-5.3-flash", passes: 18, timeoutCounts: [8, 3],
+    missing: "dde2e4c0-d3d7-45b5-a9b9-6a42375a45da", usage: [4095893, 3507712, 557262, 19783, "0.4721"],
+  });
+});
+
+test("Lix on DeepSeek 1017 keeps its two timeout passes and all 25 costs", () => {
+  checkLixSingleAttempt({
+    issue: 155, version: "9.5.0", model: "deepseek-v4.1-flash-1017", passes: 19, timeoutCounts: [6, 2],
+    usage: [105576432, 104552320, 1645599, 22875, "3.0139"],
+  });
 });
 
 test("December 31 scores include only the current submission for each model", () => {
@@ -959,7 +972,7 @@ test("December 31 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
     140: [90, 100], 141: [88, 100], 143: [94, 100], 144: [77, 100], 145: [92, 100], 146: [92, 100], 147: [94, 100], 148: [93, 98],
-    149: [60, 100], 153: [40, 100], 154: [18, 25],
+    149: [60, 100], 153: [40, 100], 154: [18, 25], 155: [19, 25],
   });
   for (const [status, ids] of Object.entries({
     Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118], Withdrawn: [65, 77], Closed: [101, 113, 121],
@@ -990,11 +1003,11 @@ test("the five missing MindsHub logs stay separate from penalties and earlier su
   assert.match(html, /id="source-151"/);
 });
 
-test("review accounts for every submission through #154 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #155 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 154;
+  const last = 155;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150, 152];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
