@@ -95,7 +95,8 @@ export function reviewHTML(boards, manifest, root) {
       // Keep links from earlier releases and issue replies working after a run moves to the archive.
       const anchor = r.status === "Superseded" ? ` id="run-${esc(r.sources[0].split("/").at(-1))}"` : "";
       const evidence = r.flags?.length ? `<details><summary>Trial IDs and reasons</summary>${trialList(r.flags)}</details>` : "";
-      const history = r.run?.reference ? `<p>${jobLinks(r.run, root)}</p>${referenceHTML(r.run.reference, root)}` : "";
+      const history = r.run?.snapshot || r.run?.reference
+        ? `<p>${jobLinks(r.run, root)}</p>${referenceHTML(r.run.reference, root)}` : "";
       const missing = r.missingLogs?.length ? `<details><summary>Missing action logs</summary>
         <ol>${r.missingLogs.map(({ task, trial }) => `<li>${esc(task)} · <code>${esc(trial)}</code></li>`).join("")}</ol>
         ${source(r.job, "Original job")}</details>` : "";

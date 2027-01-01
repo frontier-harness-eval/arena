@@ -802,7 +802,7 @@ test("Lix 9.5.0 replaces #149 on 1214 and counts the final video request once", 
   const { h, run, score, flags, raw } = groups.flatMap((g) => g.rows).find((r) => r.run.pr.endsWith("/156"));
   assert.deepEqual([h.id, run.version, run.model], ["lix-cli", "9.5.0", "deepseek-v4.1-flash-1214"]);
   assert.deepEqual(all.filter((b) => b.harnesses.some((x) => x.id === h.id)).map((b) => b.model),
-    ["glm-5.3-flash", "deepseek-v4.1-flash-1017", run.model, "spark-x2.6-4b"]);
+    ["glm-5.3-flash", "deepseek-v4.1-flash-1017", run.model, "spark-x2.6-4b", "spark-x2.6"]);
   assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/133"))).status, "Withdrawn");
   assert.deepEqual([raw, score.successful, score.scored, score.priced, flags], [78, 78, 100, 100, []]);
   const { source, job, trials } = read(run.snapshot);
@@ -979,7 +979,58 @@ test("Lix on DeepSeek 1017 keeps its two timeout passes and all 25 costs", () =>
   });
 });
 
-test("December 31 scores include only the current submission for each model", () => {
+test("Anton replaces #48 with four attempts and Spark-X2.6 gets a separate board", () => {
+  const { groups, unranked } = reviewData(all, manifest);
+  const prior = unranked.find((r) => r.sources.some((s) => s.endsWith("/48")));
+  assert.match(prior.reason, /#157/);
+  const archive = reviewHTML(all, manifest, "../").split('id="source-48"')[1].split("</tr>")[0];
+  assert.ok(archive.includes("20 of 25") && archive.includes(prior.run.snapshot));
+  const pooled = all.find((b) => b.all).harnesses;
+  const anton = pooled.find((h) => h.id === "mindshub-anton");
+  assert.deepEqual([anton.successful, anton.scored], [424, 495]);
+  assert.ok(!pooled.some((h) => h.id === "lix-cli"));
+  assert.equal(data.models.find((m) => m.id === "spark-x2.6").pooled, false);
+  const digests = JSON.parse(readFileSync(new URL("../scripts/lite-digests.json", import.meta.url)));
+  const at = Object.fromEntries(TRIAL_FIELDS.map((field, i) => [field, i]));
+  for (const [issue, model, agent, id, passes, priced, timeoutCounts, totals] of [
+    [157, "glm-5.3-flash", "anton", "accounts/fireworks/models/glm-5p3-flash", 84, 86, [14, 6], [51179442, 44844312, 2188193, 70781, "3.3900"]],
+    [158, "spark-x2.6", "lix", "spark-x2.6", 72, 99, [23, 2], [33389016, 31602368, 1610310, 104684, "1.4827"]],
+  ]) {
+    const { run, score, raw, flags } = groups.find((g) => g.model === model).rows.find((r) => r.run.pr.endsWith("/" + issue));
+    assert.deepEqual([raw, score.successful, score.scored, score.priced, flags], [passes, passes, 100, priced, []]);
+    const { job, trials, source } = read(run.snapshot);
+    assert.equal(source, run.job);
+    assert.equal(attemptCount(job.config), 4);
+    assert.equal(new Set(trials.map((t) => t.id)).size, 100);
+    const timeouts = trials.filter((t) => t.error_type === "AgentTimeoutError");
+    assert.deepEqual([timeouts.length, timeouts.filter((t) => t.reward).length], timeoutCounts);
+    assert.deepEqual(run.incompleteUsage, issue === 157 ? timeouts.map((t) => t.id) : ["c32619bf-9672-4f65-87b3-f2e13f2fe3af"]);
+    const mi = data.models.findIndex((m) => m.id === model);
+    const rows = data.trials.filter((r) => r[at.harness] === score.order && r[at.model] === mi);
+    assert.equal(rows.length, 100);
+    const complete = trials.filter((t) => !run.incompleteUsage.includes(t.id));
+    const sum = (field) => rows.reduce((n, r) => n + r[at[field]], 0);
+    assert.deepEqual([sum("input_tokens"), sum("cached_tokens"), complete.reduce((n, t) => n + t.output_tokens, 0),
+      sum("run_seconds"), sum("cost_usd").toFixed(4)], totals);
+    for (const [index, task] of data.tasks.entries()) {
+      const attempts = trials.filter((t) => t.task_name.endsWith("/" + task)).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+      assert.equal(attempts.length, 4);
+      for (const [i, t] of attempts.entries()) {
+        assert.deepEqual([t.agent_name, t.model_name, t.task_digest, t.replaced], [agent, id, digests[task], []]);
+        assert.ok(t.agent_version.endsWith(issue === 157 ? "e596cf5d" : "9.5.0"));
+        const row = rows.find((r) => r[at.task] === index && r[at.attempt] === i + 1);
+        assert.equal(row[at.outcome], t.reward ? PASS : t.error_type ? TIMEOUT : FAIL);
+        assert.equal(row[at.run_seconds], Math.round((Date.parse(t.finished_at) - Date.parse(t.started_at)) / 1000));
+        const missing = run.incompleteUsage.includes(t.id);
+        assert.equal(row[at.cost_usd] === null, missing);
+        assert.equal(row[at.input_tokens], missing ? null : t.input_tokens);
+        assert.equal(row[at.cached_tokens], missing ? null : t.cache_tokens);
+      }
+    }
+  }
+});
+
+test("January 1 scores include only the current submission for each model", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const current = Object.fromEntries(groups.flatMap((g) => g.rows).filter((r) => +r.run.pr.split("/").at(-1) > 75)
     .map((r) => [r.run.pr.split("/").at(-1), [r.score.successful, r.score.scored]]));
@@ -994,10 +1045,10 @@ test("December 31 scores include only the current submission for each model", ()
     123: [95, 100], 124: [85, 100], 125: [94, 100], 126: [92, 100], 127: [90, 100], 128: [93, 100], 129: [70, 100],
     131: [93, 100], 132: [95, 100], 134: [89, 100], 135: [90, 100], 136: [95, 100], 137: [98, 100], 138: [89, 100], 139: [92, 100],
     140: [90, 100], 141: [88, 100], 143: [94, 100], 144: [77, 100], 145: [92, 100], 146: [92, 100], 147: [94, 100], 148: [93, 98],
-    153: [40, 100], 154: [18, 25], 155: [19, 25], 156: [78, 100],
+    153: [40, 100], 154: [18, 25], 155: [19, 25], 156: [78, 100], 157: [84, 100], 158: [72, 100],
   });
   for (const [status, ids] of Object.entries({
-    Superseded: [33, 40, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118, 149], Withdrawn: [65, 77], Closed: [101, 113, 121],
+    Superseded: [33, 40, 48, 54, 56, 73, 76, 84, 86, 87, 88, 89, 96, 98, 103, 108, 116, 117, 118, 149], Withdrawn: [65, 77], Closed: [101, 113, 121],
   })) {
     for (const n of ids) assert.equal(unranked.find((r) => r.sources.some((s) => s.endsWith("/" + n)))?.status, status);
   }
@@ -1025,11 +1076,11 @@ test("the five missing MindsHub logs stay separate from penalties and earlier su
   assert.match(html, /id="source-151"/);
 });
 
-test("review accounts for every submission through #156 once, matching per-model verifier and adjusted counts", () => {
+test("review accounts for every submission through #158 once, matching per-model verifier and adjusted counts", () => {
   const { groups, unranked } = reviewData(all, manifest);
   const rows = groups.flatMap((g) => g.rows);
   const links = [...rows.map((r) => r.run.pr), ...unranked.flatMap((r) => r.sources)];
-  const last = 156;
+  const last = 158;
   const ids = links.map((link) => Number(link.split("/").at(-1))).filter((n) => n <= last);
   const other = [23, 42, 55, 61, 66, 67, 68, 71, 75, 105, 109, 122, 130, 142, 150, 152];
   assert.deepEqual(ids.sort((a, b) => a - b), Array.from({ length: last }, (_, i) => i + 1).filter((i) => !other.includes(i)));
